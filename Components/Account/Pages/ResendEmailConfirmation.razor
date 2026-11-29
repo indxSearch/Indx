@@ -19,7 +19,7 @@
 
 @if (emailSent)
 {
-    <div style="padding: 20px; border: 1px solid var(--CTeal); border-radius: var(--radius); background: rgba(114, 245, 198, 0.1); margin: 20px 0;">
+    <div style="padding: 20px; border: 1px solid var(--CTeal); border-radius: var(--indx-radius); background: rgba(114, 245, 198, 0.1); margin: 20px 0;">
         <h4>Email sent</h4>
         <p>
             We've sent a new confirmation email to <strong>@Input.Email</strong>.
@@ -29,7 +29,7 @@
         </p>
     </div>
 
-    <div style="padding: 20px; border: 1px solid var(--CLightBlue); border-radius: var(--radius); background: rgba(107, 158, 255, 0.1); margin: 20px 0;">
+    <div style="padding: 20px; border: 1px solid var(--CLightBlue); border-radius: var(--indx-radius); background: rgba(107, 158, 255, 0.1); margin: 20px 0;">
         <strong>Didn't receive the email?</strong>
         <ul style="margin-bottom: 0;">
             <li>Check your spam/junk folder</li>
@@ -46,7 +46,7 @@ else
 {
     @if (!string.IsNullOrEmpty(errorMessage))
     {
-        <div style="padding: 20px; border: 1px solid var(--CSignal); border-radius: var(--radius); background: rgba(255, 66, 56, 0.1); margin: 20px 0;">
+        <div style="padding: 20px; border: 1px solid var(--CSignal); border-radius: var(--indx-radius); background: rgba(255, 66, 56, 0.1); margin: 20px 0;">
             @errorMessage
         </div>
     }
@@ -69,7 +69,7 @@ else
         </Button>
 
         <div style="margin-top: 40px; display: flex; flex-direction: column;">
-            <a href="/account/login" style="font: var(--text-sm);">Back to log in</a>
+            <a href="/account/login" style="font: var(--indx-text-sm);">Back to log in</a>
         </div>
     </EditForm>
 }

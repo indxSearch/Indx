@@ -483,7 +483,7 @@ OAuth users are auto-confirmed. Requires a real email provider when enabled.
 
 ## License
 
-The Indx server's source is under the [PolyForm Shield License 1.0.0](LICENSE): you may use it, change
+The Indx server is source available, under the [PolyForm Shield License 1.0.0](LICENSE): you may use it, change
 it and run it for any purpose, your business's own included, but not to make a product that competes
 with Indx, such as selling it or a search service built from it. Versions released before
 27 November 2026 were MIT and stay so. The search engine inside it, IndxSearchLib, has its own licence

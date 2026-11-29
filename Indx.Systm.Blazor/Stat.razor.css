@@ -6,9 +6,9 @@
     align-items: flex-start;
     gap: 4px;
     min-width: 0;
-    padding: calc(var(--spacing) * 2);
+    padding: calc(var(--indx-spacing) * 2);
     background: var(--lv2);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 @media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .indx-stat { background: var(--lv1); } }
@@ -18,7 +18,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }
 
@@ -54,7 +54,7 @@
     align-items: center;
     gap: 8px;
     max-width: 100%;
-    font: var(--text-2xl);
+    font: var(--indx-text-2xl);
     font-weight: 300;
     color: var(--lv8);
     font-variant-numeric: tabular-nums;
@@ -79,7 +79,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }
 

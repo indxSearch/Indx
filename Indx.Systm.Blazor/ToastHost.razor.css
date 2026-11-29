@@ -25,10 +25,10 @@
     padding: 6px 8px 6px 12px;
     box-sizing: border-box;
     border: 1px solid var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: var(--lv1);
     color: var(--lv8);
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     pointer-events: auto;
 }
 
@@ -61,7 +61,7 @@
     height: 22px;
     padding: 0;
     border: none;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: transparent;
     color: var(--lv5);
     cursor: pointer;

@@ -6,7 +6,7 @@
     height: 16px;
     padding: 0 4px;
     margin: 0 2px;
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     font-weight: var(--med);
     font-family: inherit;
     color: var(--lv6);

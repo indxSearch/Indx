@@ -20,6 +20,8 @@ namespace IndxServer.Components.Datasets
 
         public static readonly RenderFragment<int> Agent = Of<Icons.AiAgent>();
         public static readonly RenderFragment<int> PanelAdd = Of<Icons.PanelAdd>();
+        /// <summary>The Filter panels section (29 Nov 2026, drawn for it in Pixl).</summary>
+        public static readonly RenderFragment<int> FilterPanels = Of<Icons.FilterPanels>();
         public static readonly RenderFragment<int> Fields = Of<Icons.Field>();
         /// <summary>Cold storage beside a record.</summary>
         public static readonly RenderFragment<int> Cold = Of<Icons.Frost>();
@@ -83,6 +85,8 @@ namespace IndxServer.Components.Datasets
         /// <summary>"Open this", beside a name that is not itself a link.</summary>
         public static readonly RenderFragment<int> Open = Of<Icons.ArrowUpRightAlt>();
         public static readonly RenderFragment<int> ChevronDown = Of<Icons.ChevronDown>();
+        public static readonly RenderFragment<int> MoveUp = Of<Icons.ArrowUp>();
+        public static readonly RenderFragment<int> MoveDown = Of<Icons.ArrowDown>();
         public static readonly RenderFragment<int> Experimental = Of<Icons.LabExperiment>();
         public static readonly RenderFragment<int> Save = Of<Icons.Save>();
         public static readonly RenderFragment<int> WeightLow = Of<Icons.WeightLow>();

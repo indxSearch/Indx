@@ -27,7 +27,7 @@
 }
 
 .indx-toggle-label {
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     color: var(--lv7);
 }
 
@@ -37,7 +37,7 @@
     width: 25px;
     height: 17px;
     background: var(--lv2);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     flex-shrink: 0;
 }
 
@@ -53,7 +53,7 @@
     left: 3px;
     top: 3px;
     background-color: var(--lv8);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     transition: transform 0.02s;
 }
 

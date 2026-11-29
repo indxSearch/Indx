@@ -16,7 +16,7 @@
     align-items: center;
     gap: 6px;
     padding: 0 10px 4px;
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     font-weight: var(--med);
     letter-spacing: 0.02em;
     text-transform: uppercase;
@@ -35,7 +35,7 @@ button.indx-sidebar-title--toggle:hover { color: var(--lv6); }
 .indx-sidebar-item ::deep .indx-btn { width: 100%; justify-content: flex-start; }
 .indx-sidebar:not(.indx-sidebar--rail) ::deep .indx-tooltip { display: none; }
 .indx-sidebar-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.indx-sidebar-badge { margin-left: auto; padding: 0 5px; font: var(--text-2xs); font-weight: var(--med); border-radius: 3px; background: var(--lv3); color: var(--lv7); }
+.indx-sidebar-badge { margin-left: auto; padding: 0 5px; font: var(--indx-text-2xs); font-weight: var(--med); border-radius: 3px; background: var(--lv3); color: var(--lv7); }
 .indx-sidebar-badge--signal { background: var(--CSignal); color: var(--lv0); }
 /* An icon at the item's end (the lab mark), after the badge when it has one. */
 .indx-sidebar-trailing { display: inline-flex; margin-left: auto; color: var(--lv5); }

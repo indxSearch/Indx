@@ -2,7 +2,7 @@
     display: inline-flex;
     align-items: center;
     cursor: pointer;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     /* Every variant carries the same 1px border, transparent where it shows none, so a button keeps
        its size when its variant changes (as in indx-systm's Button). */
     border: 1px solid transparent;
@@ -30,7 +30,7 @@
 
 /* Sizes */
 .indx-btn-micro {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--med);
     height: 30px;
     padding: 0 10px;
@@ -38,7 +38,7 @@
 }
 
 .indx-btn-default {
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     font-weight: var(--med);
     height: 40px;
     padding: 0 15px;
@@ -46,7 +46,7 @@
 }
 
 .indx-btn-large {
-    font: var(--text-base);
+    font: var(--indx-text-base);
     font-weight: var(--med);
     height: 50px;
     padding: 0 20px;

@@ -17,7 +17,7 @@
 <PageTitle>Set up your instance</PageTitle>
 
 <h3 style="margin-bottom: 4px;">Set up your instance</h3>
-<p style="color: var(--lv5); font: var(--text-sm); margin-bottom: 20px;">
+<p style="color: var(--lv5); font: var(--indx-text-sm); margin-bottom: 20px;">
     Your admin account is ready. Two more steps.
 </p>
 
@@ -27,7 +27,7 @@
 
 @if (!string.IsNullOrEmpty(_error))
 {
-    <div style="padding: 12px 16px; border: 1px solid var(--CSignal); border-radius: var(--radius); background: rgba(255,66,56,0.08); margin-bottom: 16px; font: var(--text-sm);">
+    <div style="padding: 12px 16px; border: 1px solid var(--CSignal); border-radius: var(--indx-radius); background: rgba(255,66,56,0.08); margin-bottom: 16px; font: var(--indx-text-sm);">
         @_error
     </div>
 }
@@ -35,7 +35,7 @@
 @if (_step == 1)
 {
     <h4 style="margin-bottom: 6px;">Your team</h4>
-    <p style="color: var(--lv5); font: var(--text-sm); margin-bottom: 12px;">
+    <p style="color: var(--lv5); font: var(--indx-text-sm); margin-bottom: 12px;">
         Datasets are owned by a <strong>team</strong>. This is your organisation's primary team — you can add members and create more teams later.
     </p>
     <InputField Label="Team name" placeholder="my-team" @bind-Value="_teamName" />
@@ -46,8 +46,8 @@ else
     <div style="display: flex; flex-direction: column; gap: 14px;">
         <InputField Label="Instance name" placeholder="Indx" @bind-Value="_instanceName" />
         <SelectField Label="Who can join this instance?" Options="_joinModes" @bind-Value="_registrationMode" />
-        <p style="font: var(--text-xs); color: var(--lv5);">@JoinModeHint(_registrationMode)</p>
-        <p style="font: var(--text-xs); color: var(--lv5);">Email sending is off by default (logged to console). Configure it any time under <strong>Admin → Settings</strong>.</p>
+        <p style="font: var(--indx-text-xs); color: var(--lv5);">@JoinModeHint(_registrationMode)</p>
+        <p style="font: var(--indx-text-xs); color: var(--lv5);">Email sending is off by default (logged to console). Configure it any time under <strong>Admin → Settings</strong>.</p>
     </div>
 }
 

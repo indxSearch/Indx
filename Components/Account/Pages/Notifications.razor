@@ -32,7 +32,7 @@ else if (_all.Count == 0)
 }
 else
 {
-    <div style="border:1px solid var(--lv2); border-radius:var(--radius); overflow:hidden;">
+    <div style="border:1px solid var(--lv2); border-radius:var(--indx-radius); overflow:hidden;">
         @foreach (var n in _all)
         {
             <div style="display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid var(--lv2); background:@(n.IsRead ? "transparent" : "var(--lv1)"); cursor:pointer;"
@@ -44,8 +44,8 @@ else
                     }
                 </div>
                 <div style="flex:1; min-width:0;">
-                    <p style="font:var(--text-sm); font-weight:var(--med); color:var(--lv7); margin:0 0 4px;">@n.Title</p>
-                    <p style="font:var(--text-xs); color:var(--lv5); margin:0 0 6px;">@n.Body</p>
+                    <p style="font:var(--indx-text-sm); font-weight:var(--med); color:var(--lv7); margin:0 0 4px;">@n.Title</p>
+                    <p style="font:var(--indx-text-xs); color:var(--lv5); margin:0 0 6px;">@n.Body</p>
                     <p style="font-size:11px; color:var(--lv4); margin:0;"><TimeAgo Value="n.CreatedAt" TooltipPosition="right" /></p>
                 </div>
             </div>

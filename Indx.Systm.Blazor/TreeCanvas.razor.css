@@ -100,10 +100,10 @@
     height: 30px;
     padding: 0 10px;
     border: 1px solid var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: var(--lv1);
     color: var(--lv8);
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     white-space: nowrap;
     cursor: pointer;
     text-align: left;
@@ -144,12 +144,12 @@
 .indx-tree-chip {
     display: inline-block;
     padding: 0 5px;
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     font-weight: var(--med);
     line-height: 16px;
     color: var(--lv6);
     background: var(--lv2);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     font-variant-numeric: tabular-nums;
 }
 
@@ -203,10 +203,10 @@
     height: 24px;
     padding: 0 8px;
     border: 1px dashed var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: transparent;
     color: var(--lv5);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     white-space: nowrap;
     cursor: pointer;
 }
@@ -249,7 +249,7 @@
     border: none;
     background: none;
     color: var(--lv8);
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     text-align: left;
     cursor: pointer;
     overflow: hidden;
@@ -270,7 +270,7 @@
 /* When the filter leaves nothing. */
 .indx-tree-empty {
     padding: 24px 16px;
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     color: var(--lv5);
 }
 
@@ -321,7 +321,7 @@
 }
 
 .indx-tree-zoom-label {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     color: var(--lv5);
     font-variant-numeric: tabular-nums;
 }

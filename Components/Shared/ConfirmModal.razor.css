@@ -4,6 +4,6 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     color: var(--lv6);
 }

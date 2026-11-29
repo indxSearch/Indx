@@ -6,9 +6,9 @@
     color: var(--lv7);
 }
 
-.indx-navmenu-micro   { --control-height: 30px; --control-padding: 10px; --icon-gap: 7px;  font: var(--text-xs); }
-.indx-navmenu-default { --control-height: 40px; --control-padding: 15px; --icon-gap: 10px; font: var(--text-sm); }
-.indx-navmenu-large   { --control-height: 50px; --control-padding: 20px; --icon-gap: 10px; font: var(--text-base); }
+.indx-navmenu-micro   { --control-height: 30px; --control-padding: 10px; --icon-gap: 7px;  font: var(--indx-text-xs); }
+.indx-navmenu-default { --control-height: 40px; --control-padding: 15px; --icon-gap: 10px; font: var(--indx-text-sm); }
+.indx-navmenu-large   { --control-height: 50px; --control-padding: 20px; --icon-gap: 10px; font: var(--indx-text-base); }
 
 .indx-navmenu ::deep .indx-navmenu-list {
     position: relative;

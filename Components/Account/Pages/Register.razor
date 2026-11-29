@@ -55,7 +55,7 @@ else if (_inviteGone)
 }
 @if (RegistrationValidator.GetCurrentMode() == RegistrationMode.Closed && _invite == null)
 {
-    <div style="padding: 20px; border: 1px solid var(--CWarning); border-radius: var(--radius); background: rgba(255, 193, 7, 0.1); margin: 20px 0;">
+    <div style="padding: 20px; border: 1px solid var(--CWarning); border-radius: var(--indx-radius); background: rgba(255, 193, 7, 0.1); margin: 20px 0;">
         <strong>Registration Closed</strong><br />
         @RegistrationValidator.GetRegistrationInfoMessage()
     </div>
@@ -73,7 +73,7 @@ else
 
         @if (RegistrationValidator.GetCurrentMode() == RegistrationMode.EmailDomain)
         {
-            <p style="font: var(--text-xs); color: var(--lv5); margin-bottom: 10px;">
+            <p style="font: var(--indx-text-xs); color: var(--lv5); margin-bottom: 10px;">
                 @RegistrationValidator.GetRegistrationInfoMessage()
             </p>
         }
@@ -88,7 +88,7 @@ else
             <ValidationMessage For="() => Input.ConfirmPassword" />
         </div>
 
-        <p style="font: var(--text-xs); color: var(--lv5); margin-bottom: 20px;">
+        <p style="font: var(--indx-text-xs); color: var(--lv5); margin-bottom: 20px;">
             Passwords must have at least one non alphanumeric character, one digit ('0'-'9'), and one uppercase ('A'-'Z').
         </p>
 
@@ -98,7 +98,7 @@ else
         {
             <div style="margin-bottom: 10px;">
                 <InputField @bind-Value="Input.TeamName" placeholder="Team name (optional)" id="teamName" />
-                <p style="font: var(--text-xs); color: var(--lv5); margin-top: 4px;">
+                <p style="font: var(--indx-text-xs); color: var(--lv5); margin-top: 4px;">
                     Your datasets are owned by a team. Leave blank to use a personal team named after your email.
                     @if (_invite == null)
                     {
@@ -111,7 +111,7 @@ else
         <Button Type="submit" Variant="secondary">Register</Button>
 
         <div style="margin-top: 40px; display: flex; flex-direction: column;">
-            <a href="/account/login" style="font: var(--text-sm); margin-bottom: 20px;">Already have an account? Log in</a>
+            <a href="/account/login" style="font: var(--indx-text-sm); margin-bottom: 20px;">Already have an account? Log in</a>
         </div>
     </EditForm>
 }

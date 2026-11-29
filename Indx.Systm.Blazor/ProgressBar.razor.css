@@ -38,7 +38,7 @@
 }
 
 .indx-progress-label {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv6);
     width: 30px;
     text-align: right;

@@ -6,7 +6,7 @@
 }
 
 .indx-barmeter-label {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }
 
@@ -37,7 +37,7 @@
     display: flex;
     justify-content: space-between;
     gap: 10px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-variant-numeric: tabular-nums;
 }
 
@@ -110,12 +110,12 @@
 }
 
 .indx-barmeter-head-name {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }
 
 .indx-barmeter-head-share {
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     color: var(--lv7);
     font-variant-numeric: tabular-nums;
 }
@@ -132,7 +132,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-variant-numeric: tabular-nums;
 }
 
@@ -217,7 +217,7 @@
     align-items: center;
     justify-content: center;
     gap: 1px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-variant-numeric: tabular-nums;
     text-align: center;
     line-height: 1.1;

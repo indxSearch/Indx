@@ -3,7 +3,7 @@
     flex-direction: column;
     min-height: 0;
     background: var(--lv1);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     overflow: hidden;
 }
 .indx-chat-header { flex-shrink: 0; padding: 4px 12px 0; }
@@ -25,7 +25,7 @@
     display: flex;
     gap: 18px;
     padding: 6px 16px 12px;
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     color: var(--lv4);
 }
 .indx-chat-hints ::deep span { display: inline-flex; align-items: center; gap: 4px; }

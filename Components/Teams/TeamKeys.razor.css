@@ -2,17 +2,17 @@
    whose scoped styles do not reach here. */
 .tk-block { margin-bottom: 12px; }
 .tk-muted { color: var(--lv5); }
-.tk-suffix { margin-left: 8px; color: var(--lv5); font: 12px var(--font-mono); }
+.tk-suffix { margin-left: 8px; color: var(--lv5); font: 12px var(--indx-font-mono); }
 .tk-expired { color: var(--CSignal); }
 
-::deep .tk-reveal { margin-bottom: calc(var(--spacing) * 4); }
+::deep .tk-reveal { margin-bottom: calc(var(--indx-spacing) * 4); }
 .tk-reveal-scope { display: block; margin-bottom: 8px; }
 .tk-token {
     display: block;
     padding: 10px 12px;
     background: var(--lv0);
-    border-radius: var(--radius);
-    font: 12px/1.5 var(--font-mono);
+    border-radius: var(--indx-radius);
+    font: 12px/1.5 var(--indx-font-mono);
     color: var(--lv8);
     overflow-wrap: anywhere;
     user-select: all;
@@ -22,8 +22,8 @@
     margin: 12px 0 0;
     padding: 12px 14px;
     background: var(--lv0);
-    border-radius: var(--radius);
-    font: 12px/1.6 var(--font-mono);
+    border-radius: var(--indx-radius);
+    font: 12px/1.6 var(--indx-font-mono);
     overflow-x: auto;
 }
 
@@ -36,7 +36,7 @@
 .tk-row-actions { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
 
 .tk-field { display: flex; flex-direction: column; gap: 6px; }
-.tk-label { font: var(--text-xs); color: var(--lv6); }
-.tk-help { margin: 0; font: var(--text-xs); color: var(--lv5); }
+.tk-label { font: var(--indx-text-xs); color: var(--lv6); }
+.tk-help { margin: 0; font: var(--indx-text-xs); color: var(--lv5); }
 .tk-radios { display: flex; gap: 20px; flex-wrap: wrap; }
 .tk-datasets { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0 2px; }

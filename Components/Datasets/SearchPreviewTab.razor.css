@@ -19,7 +19,7 @@
        one hit or twenty-four. The hits scroll inside it. A box that grows with its hits jumps
        on the first keystroke and pushes the page into scrolling. */
     --preview-room: calc(100dvh - var(--fill-top, calc(126px + var(--page-gutter, 40px)))
-                         - var(--page-gutter, 40px) - var(--spacing, 5px));
+                         - var(--page-gutter, 40px) - var(--indx-spacing, 5px));
     --facets-stacked: 196px;
     --preview-gap: 8px;
 }
@@ -60,7 +60,7 @@
 
 
 .indx-perf-result {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
     white-space: nowrap;
 }
@@ -103,7 +103,7 @@
     width: 100%;
     height: 100%;
     padding: 0 56px 0 35px;
-    font: var(--text-base);
+    font: var(--indx-text-base);
     color: var(--lv8);
     caret-color: var(--lv7);
     background: none;
@@ -169,7 +169,7 @@
     flex: 1;
     min-width: 0;
     padding: 0 8px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv7);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -178,7 +178,7 @@
 
 .indx-search-empty {
     flex: 0 0 auto;
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     color: var(--lv4);
     margin-top: 8px;
 }
@@ -203,7 +203,7 @@
     gap: 12px;
     padding: 8px 5px;
     border-bottom: 1px solid var(--lv3);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv6);
 }
 
@@ -217,7 +217,7 @@
     flex: none;
     font-variant-numeric: tabular-nums;
     color: var(--lv4);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     white-space: nowrap;
 }
 .indx-search-result-side {
@@ -277,7 +277,7 @@
 }
 .indx-facets-caption-text {
     padding-left: 35px;
-    font: var(--text-base);
+    font: var(--indx-text-base);
     color: var(--lv7);
 }
 
@@ -294,13 +294,13 @@
     scrollbar-color: var(--lv4) transparent;
 }
 
-.indx-facets-note { margin: 0; font: var(--text-xs); color: var(--lv5); }
+.indx-facets-note { margin: 0; font: var(--indx-text-xs); color: var(--lv5); }
 .indx-facets-note strong { color: var(--lv7); font-weight: var(--med); }
 
 .indx-facet-row { display: flex; align-items: baseline; gap: 10px; }
 .indx-facet-field {
     flex: 0 0 120px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -320,7 +320,7 @@
    ink until picked, the count lighter on the picked chip's dark ground. */
 .indx-facet-values ::deep .indx-chip--toggle:not(.indx-chip--selected) { color: var(--lv7); }
 .indx-facet-values ::deep .indx-chip--selected .indx-facet-count { color: var(--lv4); }
-.indx-facet-more { font: var(--text-xs); color: var(--lv5); white-space: nowrap; margin-left: 2px; }
+.indx-facet-more { font: var(--indx-text-xs); color: var(--lv5); white-space: nowrap; margin-left: 2px; }
 /* A number field: its name over its histogram, at every width; the range's count after the name. */
 .indx-facet-row--range { flex-direction: column; align-items: stretch; gap: 3px; }
 .indx-facet-row--range .indx-facet-field { flex: 0 0 auto; }
@@ -365,24 +365,24 @@
 .indx-doc-unpin { margin-left: auto; padding-right: 2px; }
 
 /* Rank, score and kind, spaced apart rather than separated by a dot. */
-.indx-doc-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: var(--text-xs); color: var(--lv5); font-variant-numeric: tabular-nums; }
+.indx-doc-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: var(--indx-text-xs); color: var(--lv5); font-variant-numeric: tabular-nums; }
 
 .indx-doc-section { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 0.5px solid var(--lv3); }
-.indx-doc-section-title { font: var(--text-xs); font-weight: var(--med); color: var(--lv7); display: flex; gap: 8px; align-items: baseline; }
+.indx-doc-section-title { font: var(--indx-text-xs); font-weight: var(--med); color: var(--lv7); display: flex; gap: 8px; align-items: baseline; }
 .indx-doc-section-note { font-weight: var(--reg); color: var(--lv5); }
 
 .indx-doc-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .indx-doc-field-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
-.indx-doc-field-name { font: var(--text-xs); color: var(--lv6); overflow-wrap: anywhere; }
+.indx-doc-field-name { font: var(--indx-text-xs); color: var(--lv6); overflow-wrap: anywhere; }
 .indx-doc-field-tag {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
     background: var(--lv2);
     padding: 0 5px;
     white-space: nowrap;
 }
 .indx-doc-value {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv8);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -390,7 +390,7 @@
 .indx-doc-value + .indx-doc-value { padding-top: 3px; border-top: 0.5px dashed var(--lv3); }
 .indx-doc-value--empty { color: var(--lv4); font-style: italic; }
 .indx-doc-value-more { color: var(--lv5); }
-.indx-doc-json { margin: 0; font: var(--text-xs); color: var(--lv7); white-space: pre-wrap; overflow-wrap: anywhere; }
+.indx-doc-json { margin: 0; font: var(--indx-text-xs); color: var(--lv7); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* "This search" over the facets (Nov 2026): what the search counted and why, in the doc panel's tones. */
 .indx-search-explain {
@@ -438,7 +438,7 @@
 .indx-search-explain-label {
     flex: none;
     align-self: center;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }
 
@@ -460,7 +460,7 @@
 
 .indx-search-explain-note {
     margin: 0;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }
 
@@ -470,7 +470,7 @@
     align-items: baseline;
     gap: 10px;
     padding: 2px 0;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
 }
 
 .indx-doc-match-word {

@@ -360,13 +360,13 @@
             builder.AddAttribute(seq++, "y", F(ly));
             builder.AddAttribute(seq++, "text-anchor", anchor);
             builder.AddAttribute(seq++, "fill", "var(--lv4)");
-            builder.AddAttribute(seq++, "style", "font: var(--text-2xs)");
+            builder.AddAttribute(seq++, "style", "font: var(--indx-text-2xs)");
             builder.AddContent(seq++, Labels[i]);
             builder.CloseElement();
         }
     };
 
-    // Roughly the width of one --text-2xs character, and the gap kept between two labels.
+    // Roughly the width of one --indx-text-2xs character, and the gap kept between two labels.
     private const double LabelCharWidth = 6, LabelGap = 12, MinMarkerSpacing = 12;
 
     private static void SvgText(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder, ref int seq,
@@ -377,7 +377,7 @@
         builder.AddAttribute(seq++, "y", F(y));
         builder.AddAttribute(seq++, "text-anchor", anchor);
         builder.AddAttribute(seq++, "fill", fill);
-        builder.AddAttribute(seq++, "style", "font: var(--text-2xs)");
+        builder.AddAttribute(seq++, "style", "font: var(--indx-text-2xs)");
         builder.AddContent(seq++, text);
         builder.CloseElement();
     }

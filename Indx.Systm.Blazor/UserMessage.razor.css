@@ -3,8 +3,8 @@
     max-width: 78%;
     padding: 10px 12px;
     background: var(--lv2);
-    border-radius: var(--radius);
-    font: var(--text-sm);
+    border-radius: var(--indx-radius);
+    font: var(--indx-text-sm);
     line-height: 1.45;
     color: var(--lv7);
     white-space: pre-wrap;

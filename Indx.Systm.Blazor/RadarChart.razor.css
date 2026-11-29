@@ -42,7 +42,7 @@
 
 /* The names at the axes' ends, outside the rim. */
 ::deep .indx-radar-label {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     fill: var(--lv4);
     pointer-events: none;
 }
@@ -71,7 +71,7 @@
 }
 
 .indx-radar-tooltip-label {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     color: var(--lv4);
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -90,12 +90,12 @@
 }
 
 .indx-radar-tooltip-name {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }
 
 .indx-radar-tooltip-value {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--med);
     color: var(--lv7);
     font-variant-numeric: tabular-nums;
@@ -122,6 +122,6 @@
 }
 
 .indx-radar-legend-label {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }

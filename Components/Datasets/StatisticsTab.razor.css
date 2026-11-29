@@ -8,7 +8,7 @@
     gap: 14px;
     /* Room under the last table: the page's own bottom gutter is the width of a side one, and a
        table ending that close to the window's edge reads as cut off. */
-    padding-bottom: calc(var(--spacing) * 8);
+    padding-bottom: calc(var(--indx-spacing) * 8);
 }
 
 .stats-intro {
@@ -19,7 +19,7 @@
 
 .stats-intro p {
     color: var(--lv5);
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     margin: 0;
     flex: 1;
 }
@@ -41,7 +41,7 @@
 }
 
 .stats-chart-title {
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     font-weight: var(--med);
     color: var(--lv7);
 }
@@ -125,20 +125,20 @@
 /* A tile's second figure (Search or ask: per offer, of the asks, time to first words): smaller,
    beside the value. */
 .stats-tile-sub {
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     color: var(--lv5);
     margin-left: 6px;
 }
 
 /* The Calls tile's foot when the budget ran out: a warning, in the ink. */
-.stats-tile-foot { font: var(--text-xs); color: var(--lv7); }
+.stats-tile-foot { font: var(--indx-text-xs); color: var(--lv7); }
 
 /* The Observr row under a query that found nothing: full width, no cell padding of its own. */
 .stats-action { text-align: right; white-space: nowrap; }
 ::deep .stats-observr-row td { padding-top: 0; }
 
 /* Beside a section's controls while its list reloads: the rows stay until the new ones land. */
-.stats-view-busy { display: inline-flex; align-items: center; gap: 6px; color: var(--lv4); font: var(--text-xs); }
+.stats-view-busy { display: inline-flex; align-items: center; gap: 6px; color: var(--lv4); font: var(--indx-text-xs); }
 
 /* The Overview section's tiles, then its pictures a third each; one under the other on a phone. */
 .stats-overview-block { display: flex; flex-direction: column; gap: 8px; }
@@ -160,9 +160,9 @@
    radius), so the tiles and the charts read as one set rather than the charts floating on the
    page between them. The rows stretch, so a row of faces ends level. */
 .stats-overview-item {
-    padding: calc(var(--spacing) * 2);
+    padding: calc(var(--indx-spacing) * 2);
     background: var(--lv2);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -216,7 +216,7 @@
 .stats-clock,
 .stats-centred { display: flex; justify-content: center; }
 ::deep .stats-clock-centre { text-align: center; background: transparent; padding: 0; align-items: center; }
-::deep .stats-clock-centre .indx-stat-value { font: var(--text-lg); font-weight: 300; }
+::deep .stats-clock-centre .indx-stat-value { font: var(--indx-text-lg); font-weight: 300; }
 
 /* The Search or ask pictures, between the tiles and the tables. */
 .stats-ask-panels { margin: 6px 0 10px; }
@@ -229,7 +229,7 @@
     margin-top: 10px;
 }
 
-.stats-typing-figures ::deep .indx-stat-value { font: var(--text-lg); font-weight: 300; }
+.stats-typing-figures ::deep .indx-stat-value { font: var(--indx-text-lg); font-weight: 300; }
 
 /* The thirds hold a 220px dial or a 24-column heatmap each; under about 1400px of window (the
    side column and the gutters take 300) they would touch, so two columns, then one. */
@@ -243,7 +243,7 @@
 /* A second table in a view (Questions: the ones asked again), titled as a setting group is. */
 .stats-subhead {
     margin: 32px 0 4px;
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     font-weight: var(--med);
     color: var(--lv7);
 }
@@ -269,7 +269,7 @@
 
 /* The browsing paths: a board of one height, canvas or list filling it, a step from the table
    under it; full screen fills the screen with it, the panel included. */
-.stats-paths { position: relative; height: 460px; margin: 8px 0 24px; border-radius: var(--radius); overflow: hidden; }
+.stats-paths { position: relative; height: 460px; margin: 8px 0 24px; border-radius: var(--indx-radius); overflow: hidden; }
 .stats-paths:fullscreen { height: 100vh; margin: 0; border-radius: 0; background: var(--lv0); }
 .stats-paths ::deep .indx-tree-canvas { height: 100%; }
 .stats-paths ::deep .indx-tree-list-wrap { height: 100%; overflow: auto; box-sizing: border-box; }
@@ -281,17 +281,17 @@
     max-height: calc(100% - 24px); overflow: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 10px; z-index: 2;
 }
 .stats-path-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.stats-path-panel-title { font: var(--text-sm); color: var(--lv8); }
-.stats-path-panel-route { font: var(--text-xs); color: var(--lv5); margin-top: 2px; }
+.stats-path-panel-title { font: var(--indx-text-sm); color: var(--lv8); }
+.stats-path-panel-route { font: var(--indx-text-xs); color: var(--lv5); margin-top: 2px; }
 .stats-path-panel-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.stats-path-panel-sub { font: var(--text-xs); color: var(--lv5); }
-.stats-path-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font: var(--text-xs); color: var(--lv7); }
+.stats-path-panel-sub { font: var(--indx-text-xs); color: var(--lv5); }
+.stats-path-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font: var(--indx-text-xs); color: var(--lv7); }
 .stats-path-list li { display: flex; justify-content: space-between; gap: 8px; }
 .stats-path-list li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats-path-count { color: var(--lv5); font-variant-numeric: tabular-nums; flex: none; }
-.stats-path-note { margin: 0; font: var(--text-xs); color: var(--lv5); }
+.stats-path-note { margin: 0; font: var(--indx-text-xs); color: var(--lv5); }
 
-.stats-paths-total { margin-left: 8px; font: var(--text-xs); color: var(--lv5); }
+.stats-paths-total { margin-left: 8px; font: var(--indx-text-xs); color: var(--lv5); }
 
 /* On a phone the panel would cover the board: docked along its bottom instead, as the categories'
    is, the tree still in sight above it. */

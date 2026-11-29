@@ -15,7 +15,7 @@
     padding: 3px 6px;
     box-sizing: border-box;
     border: 1px solid var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: transparent;
     cursor: text;
 }
@@ -40,7 +40,7 @@
     border-radius: 10px;
     background: var(--lv2);
     color: var(--lv7);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     /* 19px in all (a 17px line and 1px padding), so the 15px remove circle sits in the chip's round
        end with 2px above, below and after it. Set after font, which sets a line height too. */
     line-height: 17px;
@@ -90,7 +90,7 @@
     border: none;
     background: transparent;
     color: var(--lv7);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     outline: none;
 }
 
@@ -99,12 +99,12 @@
 }
 
 .indx-tags-hint {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     color: var(--lv5);
 }
 
 /* The label as an InputField's (whose own rule is scoped to it). */
 .indx-input-label {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv6);
 }

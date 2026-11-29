@@ -6,7 +6,7 @@
     align-items: center;
     gap: 0;
     max-width: 100%;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     overflow: hidden;
 }
 
@@ -29,7 +29,7 @@
     border-radius: 0;
     background: var(--lv2);
     color: var(--lv5);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--med);
     white-space: nowrap;
     cursor: pointer;
@@ -71,12 +71,12 @@
 .indx-segmented-badge {
     display: inline-block;
     padding: 0 5px;
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     font-weight: var(--med);
     line-height: 14px;
     color: var(--lv0);
     background: var(--CSignal);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 .indx-segmented-badge-info {

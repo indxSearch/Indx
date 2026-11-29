@@ -26,7 +26,7 @@ namespace IndxServer.Services
             DatasetChangeKind.Rename => "Rename",
             DatasetChangeKind.Transfer => "Transfer",
             DatasetChangeKind.Delete => "Delete",
-            DatasetChangeKind.Filters => "Filters",
+            DatasetChangeKind.Filters => "Filter panels",
             _ => kind,
         };
 

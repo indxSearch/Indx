@@ -41,7 +41,7 @@
     background: var(--lv0);
     border: 1px solid var(--lv2);
     padding: 4px 8px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     pointer-events: none;
@@ -59,7 +59,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-variant-numeric: tabular-nums;
 }
 

@@ -13,7 +13,7 @@
     overflow: visible;
     background: var(--lv3);
     color: var(--lv6);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--med);
     /* One line while it fits, wrapped once it would not: a sentence-long hint on a phone
        otherwise runs past the screen edge. */

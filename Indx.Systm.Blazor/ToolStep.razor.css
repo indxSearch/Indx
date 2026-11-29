@@ -5,7 +5,7 @@
     gap: 7px;
     min-width: 0;
     padding: 3px 0;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     line-height: 18px;
     color: var(--lv6);
     text-align: left;
@@ -34,8 +34,8 @@ button.indx-tool-row:hover { background: var(--lv2); }
     padding: 8px 10px;
     max-height: 240px;
     overflow: auto;
-    font: var(--text-2xs);
-    font-family: var(--font-mono);
+    font: var(--indx-text-2xs);
+    font-family: var(--indx-font-mono);
     line-height: 1.5;
     color: var(--lv6);
     background: var(--lv2);

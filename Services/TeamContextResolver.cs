@@ -16,19 +16,61 @@ namespace IndxServer.Services
     /// membership server-side on every request — so removing a user from a team takes effect
     /// immediately, without waiting for their JWT to expire. Returns null when the team is
     /// unknown or the user is not a member (caller maps that to 403).
+    /// <para>Read through <see cref="TeamAccessCache"/> (27 Nov 2026), which every save that touches
+    /// teams, members or users empties, so a removal still takes effect on the next request.</para>
     /// </summary>
-    public class TeamContextResolver(TeamService teams)
+    public class TeamContextResolver(TeamService teams, TeamAccessCache cache)
     {
+        private TeamAccessCache.TeamEntry? Team(string teamName)
+        {
+            if (cache.TryGetTeam(teamName, out var held)) return held;
+            long version = cache.Version;
+            var team = teams.GetByName(teamName);
+            if (team == null) return null;
+            var entry = new TeamAccessCache.TeamEntry(team.Id, team.Name);
+            cache.StoreTeam(teamName, entry, version);
+            return entry;
+        }
+
+        private async Task<TeamAccessCache.TeamEntry?> TeamAsync(string teamName)
+        {
+            if (cache.TryGetTeam(teamName, out var held)) return held;
+            long version = cache.Version;
+            var team = await teams.GetByNameAsync(teamName);
+            if (team == null) return null;
+            var entry = new TeamAccessCache.TeamEntry(team.Id, team.Name);
+            cache.StoreTeam(teamName, entry, version);
+            return entry;
+        }
+
+        private string? Role(Guid teamId, string userId)
+        {
+            if (cache.TryGetRole(teamId, userId, out var held)) return held;
+            long version = cache.Version;
+            var role = teams.GetRole(teamId, userId);
+            if (role != null) cache.StoreRole(teamId, userId, role, version);
+            return role;
+        }
+
+        private async Task<string?> RoleAsync(Guid teamId, string userId)
+        {
+            if (cache.TryGetRole(teamId, userId, out var held)) return held;
+            long version = cache.Version;
+            var role = await teams.GetRoleAsync(teamId, userId);
+            if (role != null) cache.StoreRole(teamId, userId, role, version);
+            return role;
+        }
+
         public async Task<TeamContext?> ResolveAsync(string teamName, string userId)
         {
             if (string.IsNullOrWhiteSpace(teamName) || string.IsNullOrWhiteSpace(userId))
                 return null;
 
-            var team = await teams.GetByNameAsync(teamName);
+            var team = await TeamAsync(teamName);
             if (team == null)
                 return null;
 
-            var role = await teams.GetRoleAsync(team.Id, userId);
+            var role = await RoleAsync(team.Id, userId);
             if (role == null)
                 return null; // not a member
 
@@ -51,7 +93,7 @@ namespace IndxServer.Services
             if (string.IsNullOrWhiteSpace(teamName) || (!teamKey && string.IsNullOrWhiteSpace(userId)))
                 return null;
 
-            var team = teams.GetByName(teamName);
+            var team = Team(teamName);
             if (team == null)
                 return null;
             if (keyScope != null && !keyScope.AllowsTeam(team.Id))
@@ -59,7 +101,7 @@ namespace IndxServer.Services
             if (teamKey)
                 return new TeamContext(team.Id, team.Name, keyScope!.TeamKeyRole);
 
-            var role = teams.GetRole(team.Id, userId!);
+            var role = Role(team.Id, userId!);
             if (role == null)
                 return null;
 

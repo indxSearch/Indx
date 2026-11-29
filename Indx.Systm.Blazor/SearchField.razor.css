@@ -6,7 +6,7 @@
 }
 
 .label {
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     color: var(--lv8);
 }
 
@@ -89,7 +89,7 @@
 
 /* Sizes */
 .size-micro .input {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     height: 30px;
     padding-left: 25px;
     padding-right: 48px; /* room for the Clear button */
@@ -99,7 +99,7 @@
 }
 
 .size-default .input {
-    font: var(--text-base);
+    font: var(--indx-text-base);
     height: 40px;
     padding-left: 35px;
     padding-right: 52px; /* room for the Clear button */
@@ -109,12 +109,12 @@
 }
 
 .error-text {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     color: var(--CSignal);
 }
 
 /* Filled: the grey of a checkbox, no line (a search inside a panel), as the React systm's. */
 .filled .input {
     background: var(--lv2);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }

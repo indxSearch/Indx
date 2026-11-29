@@ -6,11 +6,11 @@
     padding-inline: 8px;
     color: var(--lv7);
     background: var(--lv1);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
-.indx-breadcrumbs-micro   { --step-height: 30px; --icon-gap: 7px;  font: var(--text-xs); }
-.indx-breadcrumbs-default { --step-height: 40px; --icon-gap: 10px; font: var(--text-sm); }
+.indx-breadcrumbs-micro   { --step-height: 30px; --icon-gap: 7px;  font: var(--indx-text-xs); }
+.indx-breadcrumbs-default { --step-height: 40px; --icon-gap: 10px; font: var(--indx-text-sm); }
 
 .indx-breadcrumbs-list {
     display: flex;
@@ -44,7 +44,7 @@
     align-items: stretch;
     min-width: 0;
     max-width: 100%;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 .indx-breadcrumbs-switchable .indx-breadcrumbs-label {
@@ -60,7 +60,7 @@
     padding: 0 10px;
     color: var(--lv6);
     text-decoration: none;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 .indx-breadcrumbs-label[aria-current='page'] {
@@ -81,7 +81,7 @@
     align-items: center;
     justify-content: center;
     width: 26px;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     color: var(--lv5);
     cursor: pointer;
 }
@@ -142,8 +142,8 @@ a.indx-breadcrumbs-label:focus-visible {
     gap: 2px;
     padding: 6px;
     background: var(--lv2);
-    border-radius: var(--radius);
-    font: var(--text-sm);
+    border-radius: var(--indx-radius);
+    font: var(--indx-text-sm);
 }
 
 /* Each row keeps the Button's 30px: in a column with a height limit they shrank to fit, so a long

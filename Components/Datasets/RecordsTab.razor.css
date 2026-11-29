@@ -4,11 +4,11 @@
 .records-search { flex: 1 1 200px; max-width: 320px; }
 .records-order { display: inline-flex; align-items: center; gap: 6px; }
 .records-end { display: inline-flex; align-items: center; gap: 8px; }
-.records-count { color: var(--lv5); font: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.records-label { color: var(--lv5); font: var(--text-xs); white-space: nowrap; }
-.records-note { color: var(--lv5); font: var(--text-sm); margin: 0; }
-.records-faint { color: var(--lv5); font: var(--text-xs); margin: 0; }
-.records-error { color: var(--CSignal); font: var(--text-xs); margin: 0; }
+.records-count { color: var(--lv5); font: var(--indx-text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.records-label { color: var(--lv5); font: var(--indx-text-xs); white-space: nowrap; }
+.records-note { color: var(--lv5); font: var(--indx-text-sm); margin: 0; }
+.records-faint { color: var(--lv5); font: var(--indx-text-xs); margin: 0; }
+.records-error { color: var(--CSignal); font: var(--indx-text-xs); margin: 0; }
 .records-spacer { flex: 1; }
 /* One row holds the toolbar down to about 700px. Narrower, wrapping left the search on a line of
    its own in the middle with the count wherever it fell. So the search goes under the buttons, the
@@ -47,12 +47,12 @@
 /* Key and Matched lead with an icon; a little more room between it and the name. */
 .records-key-head .records-head-name { margin-left: 5px; }
 .records-head-sort { display: inline-flex; color: var(--lv6); }
-.records-head-note { display: flex; align-items: center; gap: 4px; padding-bottom: 6px; font: var(--text-xs); font-weight: var(--reg); color: var(--lv5); white-space: nowrap; }
+.records-head-note { display: flex; align-items: center; gap: 4px; padding-bottom: 6px; font: var(--indx-text-xs); font-weight: var(--reg); color: var(--lv5); white-space: nowrap; }
 .records-head--num .records-head-note { justify-content: flex-end; }
 .records-num { text-align: right; font-variant-numeric: tabular-nums; }
 .records-missing { color: var(--lv4); font-style: italic; }
 /* Something a search treats badly: the ink, medium, with the warning icon. Never a colour. */
-.records-issue { display: inline-flex; align-items: center; gap: 4px; font: var(--text-xs); font-weight: var(--med); color: var(--lv8); white-space: nowrap; }
+.records-issue { display: inline-flex; align-items: center; gap: 4px; font: var(--indx-text-xs); font-weight: var(--med); color: var(--lv8); white-space: nowrap; }
 .records-head-note.records-issue { display: flex; }
 .records-issue ::deep svg, .records-key ::deep svg { flex: none; }
 
@@ -61,7 +61,7 @@
 .records-row:hover > td, .records-row:focus-visible > td { background: var(--lv1); }
 .records-row:focus-visible { outline: none; }
 .records-row--open > td, .records-row--open:hover > td { background: var(--lv2); }
-.records-key { display: inline-flex; align-items: center; gap: 4px; font: var(--text-xs); font-family: var(--font-mono); color: var(--lv5); white-space: nowrap; }
+.records-key { display: inline-flex; align-items: center; gap: 4px; font: var(--indx-text-xs); font-family: var(--indx-font-mono); color: var(--lv5); white-space: nowrap; }
 .records-fixed { display: inline-flex; color: var(--lv6); }
 .records-cell { white-space: nowrap; }
 /* A long value's tooltip: more of it than the standard measure takes. */
@@ -85,24 +85,24 @@
     display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
 }
 .records-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; width: 100%; }
-.records-json { margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--lv7); white-space: pre-wrap; overflow-wrap: anywhere; width: 100%; }
+.records-json { margin: 0; font-family: var(--indx-font-mono); font-size: 12px; line-height: 1.5; color: var(--lv7); white-space: pre-wrap; overflow-wrap: anywhere; width: 100%; }
 .records-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-top: 6px; border-top: 0.5px solid var(--lv3); }
-.records-group-title { margin: 0; color: var(--lv7); font: var(--text-xs); font-weight: var(--med); }
+.records-group-title { margin: 0; color: var(--lv7); font: var(--indx-text-xs); font-weight: var(--med); }
 .records-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.records-field-name { color: var(--lv5); font: var(--text-xs); font-family: var(--font-mono); }
-.records-field-value { color: var(--lv8); font: var(--text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
+.records-field-name { color: var(--lv5); font: var(--indx-text-xs); font-family: var(--indx-font-mono); }
+.records-field-value { color: var(--lv8); font: var(--indx-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
 
 .records-pager { display: flex; align-items: center; gap: 4px; }
 .records-pager .records-count { margin-right: 8px; }
 
 /* A search's hits: the fields the words were met in, and each word marked where a cell holds it as typed. */
-.records-matched { font: var(--text-xs); color: var(--lv7); white-space: nowrap; }
+.records-matched { font: var(--indx-text-xs); color: var(--lv7); white-space: nowrap; }
 .records-mark { background: var(--lv3); color: var(--lv8); border-radius: 2px; padding: 0 1px; }
 /* On the dark theme lv3 hardly parts from a row's tone: a notch up. */
 @media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .records-mark { background: var(--lv4); } }
 :where(:root[data-theme="dark"]) .records-mark { background: var(--lv4); }
 .records-words { display: flex; flex-direction: column; gap: 4px; width: 100%; padding-bottom: 6px; }
-.records-word { display: flex; align-items: baseline; gap: 8px; font: var(--text-xs); }
+.records-word { display: flex; align-items: baseline; gap: 8px; font: var(--indx-text-xs); }
 .records-word-text { color: var(--lv8); font-weight: var(--med); }
 .records-word--missing .records-word-text { color: var(--lv5); font-weight: var(--reg); text-decoration: line-through; }
 

@@ -8,7 +8,7 @@
 .settings-layout {
     display: flex;
     align-items: flex-start;
-    margin: calc(var(--spacing) * -4) 0 calc(var(--page-gutter) * -1) calc(var(--page-gutter) * -1);
+    margin: calc(var(--indx-spacing) * -4) 0 calc(var(--page-gutter) * -1) calc(var(--page-gutter) * -1);
 }
 .settings-side {
     width: 200px;
@@ -29,7 +29,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: calc(var(--spacing) * 4) var(--page-gutter) var(--page-gutter);
+    padding: calc(var(--indx-spacing) * 4) var(--page-gutter) var(--page-gutter);
 }
 .settings-main > h2 { margin: 0; }
 
@@ -41,10 +41,10 @@
 }
 
 .settings-stack { display: flex; flex-direction: column; gap: 16px; }
-.settings-head { font: var(--text-sm); font-weight: var(--med); color: var(--lv7); margin: 20px 0 0; }
-.settings-note { font: var(--text-xs); color: var(--lv4); margin: 0; }
+.settings-head { font: var(--indx-text-sm); font-weight: var(--med); color: var(--lv7); margin: 20px 0 0; }
+.settings-note { font: var(--indx-text-xs); color: var(--lv4); margin: 0; }
 .settings-indent { margin: 4px 0 0 48px; }
-.settings-mono { color: var(--lv6); font-family: var(--font-mono); }
+.settings-mono { color: var(--lv6); font-family: var(--indx-font-mono); }
 .settings-more-models { display: flex; flex-direction: column; gap: 8px; }
 .settings-more-model { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .settings-add-model { display: flex; align-items: flex-end; gap: 8px; }
@@ -52,11 +52,11 @@
 .settings-try { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 
 /* The keys: one row a provider, its name, whether its key works, and the steps for it. */
-.soa-keys { display: flex; flex-direction: column; border: 1px solid var(--lv2); border-radius: var(--radius); }
+.soa-keys { display: flex; flex-direction: column; border: 1px solid var(--lv2); border-radius: var(--indx-radius); }
 .soa-key { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--lv2); }
 .soa-key:last-child { border-bottom: none; }
-.soa-key-name { font: var(--text-sm); color: var(--lv8); }
-.soa-key-state { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: var(--text-xs); }
+.soa-key-name { font: var(--indx-text-sm); color: var(--lv8); }
+.soa-key-state { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: var(--indx-text-xs); }
 .soa-key-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--lv8); }
 .soa-key-bad { color: var(--CSignal); overflow-wrap: anywhere; }
 .soa-key-dim { color: var(--lv5); }

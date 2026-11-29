@@ -5,18 +5,18 @@
 }
 
 .indx-textarea-label {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv6);
 }
 
 .indx-textarea {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-family: inherit;
     padding: 10px;
     min-height: 80px;
     line-height: 1.5;
     border: 1px solid var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: var(--lv0);
     color: var(--lv7);
     box-sizing: border-box;
@@ -48,6 +48,6 @@
 }
 
 .indx-textarea-error-text {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     color: var(--CSignal);
 }

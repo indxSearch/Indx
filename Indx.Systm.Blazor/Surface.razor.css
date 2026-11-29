@@ -1,7 +1,7 @@
 .indx-surface {
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: var(--lv2);
-    padding: var(--spacing);
+    padding: var(--indx-spacing);
 }
 
 @media (prefers-color-scheme: dark) {

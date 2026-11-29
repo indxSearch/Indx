@@ -6,6 +6,6 @@
 }
 
 .indx-confirm-prompt {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }

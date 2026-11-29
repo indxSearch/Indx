@@ -5,11 +5,11 @@
     align-items: flex-start;
     gap: 10px;
     padding: 10px 12px;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     border-inline-start: 2px solid var(--alert-accent, var(--lv3));
     background: var(--lv1);
     color: var(--lv7);
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
 }
 
 /* Centred on the first line of text: the wrapper is exactly one line tall. */

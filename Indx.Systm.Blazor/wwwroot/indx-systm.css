@@ -4,8 +4,8 @@
    ended up rendering the fallback while shipping a paid font: equal specificity, so the later link won. */
 
 :root {
-    --spacing: 5px;
-    --radius: 1px;
+    --indx-spacing: 5px;
+    --indx-radius: 1px;
 
     --lv0: #FFFFFF;
     --lv1: #FBFBFB;
@@ -37,20 +37,20 @@
        Arial is the last resort should the Geist file itself fail to load. */
     --font-family: 'FunktionalGrotesk', 'Geist', Arial, sans-serif;
     /* Code, commands, keys and file names. Geist Mono ships beside Geist (fonts/fonts.css). */
-    --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --indx-font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
     /* TEXT — line-height tuned per scale: looser for body (wraps to multiple lines),
        tighter for large display sizes. Controls (buttons/inputs) use fixed heights with
        centered text, so the body bump doesn't change their metrics. */
-    --text-2xs: 350 10px/1.5 var(--font-family);
-    --text-xs: 350 11px/1.5 var(--font-family);
-    --text-sm: 350 13px/1.5 var(--font-family);
-    --text-base: 350 15px/1.5 var(--font-family);
-    --text-lg: 350 17px/1.4 var(--font-family);
-    --text-xl: 350 19px/1.4 var(--font-family);
-    --text-2xl: 350 24px/1.25 var(--font-family);
-    --text-3xl: 350 30px/1.2 var(--font-family);
-    --text-4xl: 350 36px/1.15 var(--font-family);
+    --indx-text-2xs: 350 10px/1.5 var(--font-family);
+    --indx-text-xs: 350 11px/1.5 var(--font-family);
+    --indx-text-sm: 350 13px/1.5 var(--font-family);
+    --indx-text-base: 350 15px/1.5 var(--font-family);
+    --indx-text-lg: 350 17px/1.4 var(--font-family);
+    --indx-text-xl: 350 19px/1.4 var(--font-family);
+    --indx-text-2xl: 350 24px/1.25 var(--font-family);
+    --indx-text-3xl: 350 30px/1.2 var(--font-family);
+    --indx-text-4xl: 350 36px/1.15 var(--font-family);
 
     /* The patterns, the same set as indx-systm's globals/patterns.css (ported 13 Oct 2026): the
        2x2 checkerboard, spaced checkerboards (4, 6, 8, 10) and grids (6, 12, 24), each with a
@@ -190,11 +190,11 @@ svg[viewBox="0 0 7 5"] {
    live in InputField.razor.css (scoped); the box style is global so it can be
    shared. */
 .indx-input {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     padding: 10px;
     height: 30px;
     border: 1px solid var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: transparent;
     color: var(--lv7);
     box-sizing: border-box;
@@ -211,7 +211,7 @@ svg[viewBox="0 0 7 5"] {
 .indx-input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .indx-input-error { border-color: var(--CSignal); }
 .indx-input-error:focus { border-color: var(--CSignal); }
-.indx-input-error-text { font: var(--text-2xs); color: var(--CSignal); }
+.indx-input-error-text { font: var(--indx-text-2xs); color: var(--CSignal); }
 .indx-input-border-bottom { padding: 0; border: none; border-bottom: 1px solid var(--lv3); border-radius: 0; }
 .indx-input-border-bottom:not(:disabled):hover { border-bottom-color: var(--lv5); }
 .indx-input-border-bottom:not(:disabled):active { border-bottom-color: var(--lv5); }
@@ -236,14 +236,14 @@ svg[viewBox="0 0 7 5"] {
 .indx-table {
     width: 100%;
     border-collapse: collapse;
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     background-color: var(--lv0);
 }
 .indx-table-caption {
     caption-side: top;
     text-align: left;
     padding: 10px 15px;
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     font-weight: var(--med);
     color: var(--lv7);
 }
@@ -260,7 +260,7 @@ svg[viewBox="0 0 7 5"] {
 .indx-table-cell-inner { display: flex; align-items: center; justify-content: space-between; }
 .indx-table-cell-label { min-width: 50%; flex-shrink: 0; }
 .indx-table-cell-content { display: flex; align-items: center; gap: 8px; }
-.indx-table-value { font: var(--text-xs); font-weight: var(--book); color: var(--lv5); }
+.indx-table-value { font: var(--indx-text-xs); font-weight: var(--book); color: var(--lv5); }
 .indx-table-icon { display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--lv6); }
 
 /* Scrollable: the frame scrolls sideways, the page does not. */

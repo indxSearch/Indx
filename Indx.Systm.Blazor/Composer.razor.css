@@ -6,7 +6,7 @@
     padding: 5px 8px 5px 11px;
     background: transparent;
     border: 1px solid var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     transition: border-color 0.2s;
 }
 .indx-composer:hover,
@@ -16,7 +16,7 @@
 .indx-composer-over,
 .indx-composer-over:hover,
 .indx-composer-over:focus-within { border-color: var(--CSignal); }
-.indx-composer-note { margin: 0; padding: 0 2px; font: var(--text-2xs); color: var(--CSignal); }
+.indx-composer-note { margin: 0; padding: 0 2px; font: var(--indx-text-2xs); color: var(--CSignal); }
 .indx-composer-field { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
 .indx-composer-icon { display: inline-flex; align-items: center; height: 30px; flex-shrink: 0; color: var(--lv4); transition: color 0.2s; }
 .indx-composer-field:focus-within .indx-composer-icon { color: var(--lv7); }
@@ -28,7 +28,7 @@
     padding: 6px 0;
     min-height: 30px;
     max-height: 160px;
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     font-family: inherit;
     line-height: 18px;
     color: var(--lv8);

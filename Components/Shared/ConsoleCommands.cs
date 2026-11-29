@@ -29,7 +29,7 @@ namespace IndxServer.Components.Shared
             ("fields", "Field configuration", Components.Datasets.DatasetIcons.FieldConfiguration, null, "fields searchable filterable facetable schema"),
             ("records", "Records", Components.Datasets.DatasetIcons.Records, null, "records documents data browse table rows"),
             ("categories", "Categories", Components.Datasets.DatasetIcons.Categories, null, "tree hierarchy taxonomy"),
-            ("filters", "Filters", Components.Datasets.DatasetIcons.Filter, null, "facets filter panels order names"),
+            ("filters", "Filter panels", Components.Datasets.DatasetIcons.FilterPanels, null, "filters facets panels order names"),
             ("webhooks", "Webhooks", Components.Datasets.DatasetIcons.Webhooks, Services.TeamRoles.Admin, "webhook sync sanity optimizely cms"),
             ("query-parameters", "Query parameters", Components.Datasets.DatasetIcons.QueryParameters, Services.TeamRoles.Editor, "rerank reranker tolerance candidates relevance"),
             ("search", "Search preview", Components.Datasets.DatasetIcons.Search, null, "try test query"),

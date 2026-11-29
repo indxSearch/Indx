@@ -22,8 +22,8 @@
             {
                 var at = i;
                 <span class="indx-sortable-moves">
-                    <Button Variant="ghost" Size="micro" aria-label="@($"Move {label} up")" @onclick="@(() => Step(at, -1))"><ArrowUp Size="21" /></Button>
-                    <Button Variant="ghost" Size="micro" aria-label="@($"Move {label} down")" @onclick="@(() => Step(at, 1))"><ArrowDown Size="21" /></Button>
+                    <Button Variant="ghost" Size="micro" aria-label="@($"Move {label} up")" @onclick="@(() => Step(at, -1))"><ArrowUp Size="14" /></Button>
+                    <Button Variant="ghost" Size="micro" aria-label="@($"Move {label} down")" @onclick="@(() => Step(at, 1))"><ArrowDown Size="14" /></Button>
                 </span>
             }
         </li>
@@ -54,7 +54,7 @@
     // The span carries the move cursor (systm's .cursor-move reaches the button inside).
     private RenderFragment Grip(int i, string label) => Disabled ? (_ => { }) : @<span class="indx-sortable-handle cursor-move">
         <Button Variant="ghost" Size="micro" data-sortable-grip="@i" aria-label="@($"Move {label}: drag, or use the arrow keys")">
-            <Menu Size="21" />
+            <Menu Size="14" />
         </Button>
     </span>;
 

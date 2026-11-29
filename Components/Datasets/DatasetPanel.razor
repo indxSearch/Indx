@@ -372,7 +372,7 @@
         // The categories of a catalogue, read from a facet: needs the built index.
         if (isReady || pending) items.Add(Tab("categories", "Categories", DatasetIcons.Categories, isReady));
         // The filters a search page offers, from the values of the built index.
-        if (isReady || pending) items.Add(Tab("filters", "Filters", DatasetIcons.Filter, isReady));
+        if (isReady || pending) items.Add(Tab("filters", "Filter panels", DatasetIcons.FilterPanels, isReady));
         // Configuration only, read on every search: needs no built index. Every role sees it;
         // below Editor read-only (ReadOnlyArea), as boost rules, synonyms and Search or ask.
         if (isReady || pending)

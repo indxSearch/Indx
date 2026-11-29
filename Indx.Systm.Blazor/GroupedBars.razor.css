@@ -17,13 +17,13 @@
 
 /* The group's name and its figure, above the bars at its start; emitted by the builder, so ::deep. */
 ::deep .indx-grouped-bars-head {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--med);
     fill: var(--lv7);
 }
 
 ::deep .indx-grouped-bars-sub {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     fill: var(--lv5);
 }
 
@@ -44,7 +44,7 @@
 
 /* The sample labels under the band. */
 ::deep .indx-grouped-bars-tick {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     fill: var(--lv4);
 }
 
@@ -68,14 +68,14 @@
 }
 
 .indx-grouped-bars-tooltip-label {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     color: var(--lv4);
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
 
 .indx-grouped-bars-tooltip-value {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--med);
     color: var(--lv7);
     font-variant-numeric: tabular-nums;

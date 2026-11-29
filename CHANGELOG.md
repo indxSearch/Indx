@@ -10,6 +10,45 @@ without changing the HTTP contract.
 
 ## [Unreleased]
 
+## [2.0.0-beta.10] - 2026-11-29
+
+Runs on IndxSearchLib 6.0.0-rc2 or later.
+
+Filter panels you can see before your visitors do, filters over tens of thousands of values, and
+faster requests. Upgrading from beta 9 needs no change.
+
+### Added
+
+- **Filter panels, drawn as a page will draw them.** The Filters section is now Filter panels. Click
+  a field and it opens with its panel drawn from your own data: the values, their counts and their
+  order, as checkboxes, radio buttons, buttons, a range, buckets or a switch. Pick the look from small
+  drawings of each, and see the change at once.
+- **How each panel is drawn.** A range is up to three layers, top to bottom: a histogram (off unless
+  you turn it on), the slider and the Min and Max inputs. A list has its control, how many values it
+  lists before Show more, a search field and counts. Any panel can start folded. These come with
+  `GET filter-setup` as `display` and `startCollapsed`, and `PUT filter-setup` sets them.
+- **A list's order, and what several ticks find.** A list is ordered by how many records hold each
+  value, A to Z, or by value, which suits decades and ratings and is the default for numbers. Ticking
+  two values finds records with every one or with any of them. By default a field that holds a list
+  per record, such as genres, narrows with each tick, and a field with one value per record, such as
+  a country, finds records with any of the ticked values.
+- **Filters over tens of thousands of values.** Turn on a field such as a film's cast, and set the
+  values listed to 0: the panel is its search field, with the visitor's choices kept on top. With
+  `@indxsearch/intrface` 4.0.0-beta.7 or later, such a field's values are fetched as the visitor types,
+  counted in the current search, instead of coming back with every search.
+
+### Changed
+
+- **Faster requests.** The server keeps its teams and members' roles in memory instead of reading
+  them on every request, and refreshes them on any change, so a member who is removed loses access
+  at once. In our measurements a search through the server took about 40 percent less time, and the
+  server answered about 70 percent more searches a second.
+
+### Fixed
+
+- A table's header in a console window no longer stops short of the window's top edge while you
+  scroll.
+
 ## [2.0.0-beta.9] - 2026-11-27
 
 A new licence, and Observr that knows a question from a failed search. Upgrading from beta 7 needs

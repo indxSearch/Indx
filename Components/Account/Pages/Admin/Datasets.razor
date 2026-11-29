@@ -26,13 +26,13 @@
 
 @if (!string.IsNullOrEmpty(_message))
 {
-    <div style="padding: 14px 18px; border: 1px solid var(--CTeal); border-radius: var(--radius); background: rgba(114,245,198,0.08); margin-bottom: 24px;">
+    <div style="padding: 14px 18px; border: 1px solid var(--CTeal); border-radius: var(--indx-radius); background: rgba(114,245,198,0.08); margin-bottom: 24px;">
         @_message
     </div>
 }
 @if (!string.IsNullOrEmpty(_errorMessage))
 {
-    <div style="padding: 14px 18px; border: 1px solid var(--CSignal); border-radius: var(--radius); background: rgba(255,66,56,0.08); margin-bottom: 24px;">
+    <div style="padding: 14px 18px; border: 1px solid var(--CSignal); border-radius: var(--indx-radius); background: rgba(255,66,56,0.08); margin-bottom: 24px;">
         @_errorMessage
     </div>
 }
@@ -85,7 +85,7 @@ else
             @foreach (var row in _rows)
             {
                 <tr>
-                    <td style="color: var(--lv6); font-family: var(--font-mono);">@row.DataSetName</td>
+                    <td style="color: var(--lv6); font-family: var(--indx-font-mono);">@row.DataSetName</td>
                     <td style="color: var(--lv5);">@(row.TeamName ?? row.TeamId)</td>
                     <td>
                         @if (row.Unknown)

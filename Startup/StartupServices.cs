@@ -218,6 +218,9 @@ internal static class StartupServices
         builder.Services.AddScoped<IndxServer.Services.HeaderState>();
         builder.Services.AddScoped<IndxServer.Services.SideMenuState>();
         builder.Services.AddScoped<IndxServer.Services.TeamContextResolver>();
+        // Teams by name and members' roles for the resolver, emptied by ApplicationDbContext on
+        // every save that touches them (27 Nov 2026).
+        builder.Services.AddSingleton<IndxServer.Services.TeamAccessCache>();
         builder.Services.AddScoped<IndxServer.Services.ApiKeyService>();
         builder.Services.AddScoped<IndxServer.Services.DataMigrationService>();
         // Search statistics: the store, the batch writer and the rollup live in one singleton

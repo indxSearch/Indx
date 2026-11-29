@@ -8,7 +8,7 @@
     padding: 0 8px;
     border-radius: 2px;
     overflow: hidden;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     white-space: nowrap;
 }
 .indx-icicle-label { overflow: hidden; text-overflow: ellipsis; }

@@ -111,7 +111,7 @@
   font-display: swap;
 }
 
-/* Geist Mono: the face of --font-mono, for commands, keys and file names. Same family and licence
+/* Geist Mono: the face of --indx-font-mono, for commands, keys and file names. Same family and licence
    as Geist (Geist-OFL.txt covers both). Named Geist-Mono-* rather than Vercel's GeistMono-* so it
    falls under PublicTreeTests' rule that only Geist- files may ship. */
 @font-face {

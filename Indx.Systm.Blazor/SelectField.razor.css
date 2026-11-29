@@ -5,7 +5,7 @@
 }
 
 .indx-select-label {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv6);
 }
 
@@ -23,7 +23,7 @@
     width: 100%;
     box-sizing: border-box;
     border: 1px solid var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: var(--lv0);
     color: var(--lv7);
     cursor: pointer;
@@ -34,19 +34,19 @@
 .indx-select-micro {
     height: 30px;
     padding: 0 10px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
 }
 
 .indx-select-default {
     height: 40px;
     padding: 0 15px;
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
 }
 
 .indx-select-large {
     height: 50px;
     padding: 0 20px;
-    font: var(--text-base);
+    font: var(--indx-text-base);
 }
 
 .indx-select-value {
@@ -154,7 +154,7 @@
     overflow-y: auto;
     padding: 6px;
     background: var(--lv2);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 .indx-select-menu ::deep .indx-btn-ghost:hover {

@@ -20,7 +20,7 @@
     max-width: 100%;
     margin: 8px var(--savebar-gap, 8px) var(--savebar-gap, 8px);
     padding: 10px 12px;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: var(--savebar-bg, color-mix(in srgb, var(--lv0) 88%, transparent));
     -webkit-backdrop-filter: blur(3px);
     backdrop-filter: blur(3px);
@@ -40,6 +40,6 @@
 }
 
 .indx-savebar-message {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
 }

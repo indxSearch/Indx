@@ -17,7 +17,7 @@
 
 @if (!string.IsNullOrEmpty(errorMessage))
 {
-    <div style="padding: 20px; border: 1px solid var(--CSignal); border-radius: var(--radius); background: rgba(255, 66, 56, 0.1); margin: 20px 0;">
+    <div style="padding: 20px; border: 1px solid var(--CSignal); border-radius: var(--indx-radius); background: rgba(255, 66, 56, 0.1); margin: 20px 0;">
         @errorMessage
     </div>
 }
@@ -67,7 +67,7 @@ else if (externalLogins.Count > 0)
         }
     </div>
 
-    <div style="margin-top: 40px; margin-bottom: 20px; font: var(--text-sm); color: var(--lv6);">
+    <div style="margin-top: 40px; margin-bottom: 20px; font: var(--indx-text-sm); color: var(--lv6);">
         Or use your credentials
     </div>
 }
@@ -102,9 +102,9 @@ else if (externalLogins.Count > 0)
     <Button Type="submit" Variant="secondary">Log in</Button>
 
     <div style="margin-top: 40px; display: flex; flex-direction: column;">
-        <a href="/account/register?returnUrl=@ReturnUrl" style="font: var(--text-sm); margin-bottom: 20px;">Register as a new user</a>
-        <a href="/account/forgot-password" style="font: var(--text-xs); margin-bottom: 5px;">Forgot your password?</a>
-        <a href="/account/resend-email-confirmation" style="font: var(--text-xs);">Resend email confirmation</a>
+        <a href="/account/register?returnUrl=@ReturnUrl" style="font: var(--indx-text-sm); margin-bottom: 20px;">Register as a new user</a>
+        <a href="/account/forgot-password" style="font: var(--indx-text-xs); margin-bottom: 5px;">Forgot your password?</a>
+        <a href="/account/resend-email-confirmation" style="font: var(--indx-text-xs);">Resend email confirmation</a>
     </div>
 </EditForm>
 

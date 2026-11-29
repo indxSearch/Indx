@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
@@ -17,6 +18,92 @@ namespace IndxServer.Services
         [JsonStringEnumMemberName("hierarchy")] Hierarchy,
     }
 
+    /// <summary>The control a list of values or buckets is drawn with.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<FilterControl>))]
+    public enum FilterControl
+    {
+        [JsonStringEnumMemberName("checkboxes")] Checkboxes,
+        [JsonStringEnumMemberName("radio")] Radio,
+        [JsonStringEnumMemberName("buttons")] Buttons,
+    }
+
+    /// <summary>The order of a list of values or categories: most records first, A to Z, or as numbers.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<FilterSort>))]
+    public enum FilterSort
+    {
+        [JsonStringEnumMemberName("count")] Count,
+        [JsonStringEnumMemberName("alphabetical")] Alphabetical,
+        [JsonStringEnumMemberName("numeric")] Numeric,
+    }
+
+    /// <summary>Whether several ticked values ask for records holding all of them or any.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<FilterMatch>))]
+    public enum FilterMatch
+    {
+        [JsonStringEnumMemberName("all")] All,
+        [JsonStringEnumMemberName("any")] Any,
+    }
+
+    /// <summary>
+    /// How a filter's panel is drawn (28 Nov 2026), as intrface's <c>FilterDisplay</c>: one set of
+    /// settings for every kind, each read by the kinds it fits; null is the default. A range is three
+    /// layers, top to bottom: the histogram (off by default), the slider and the Min and Max inputs
+    /// (both on); at least one of the slider and the inputs, and the histogram only over the slider.
+    /// </summary>
+    public sealed record FilterDisplay
+    {
+        /// <summary>Range: bars of how many records hold each part of the range. Default false.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Histogram { get; init; }
+        /// <summary>Range: the two-thumb slider. Default true.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Slider { get; init; }
+        /// <summary>Range: the Min and Max inputs. Default true.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Inputs { get; init; }
+        /// <summary>Values and buckets: checkboxes (default), radio, or buttons in a grid.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FilterControl? Control { get; init; }
+        /// <summary>Values and categories: how many are listed before Show more. Default 10. 0 lists
+        /// nothing before the visitor types: the panel is its search field and what is ticked.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Shown { get; init; }
+        /// <summary>Values: a value stays listed, at 0, when a search no longer holds it. Default false.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Preserve { get; init; }
+        /// <summary>Values: a search field over the values; null (or "auto") for a list longer than it shows.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        [JsonConverter(typeof(BoolOrAutoConverter))]
+        public bool? Search { get; init; }
+        /// <summary>Values, buckets and categories: the number of records beside each. Default true.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Counts { get; init; }
+        /// <summary>Values and categories: the order of the list (29 Nov 2026). Null: as numbers for a
+        /// number listed as values, else most records first. Numeric is for values only.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FilterSort? Sort { get; init; }
+        /// <summary>Values: the values keep the order they first came in, whatever their counts become.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? KeepOrder { get; init; }
+        /// <summary>Values: several ticked values ask for all of them or any. Null: all on a field that
+        /// holds a list (genres), any on one that holds one value per record (a decade).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FilterMatch? Match { get; init; }
+
+        /// <summary>Nothing set: every default.</summary>
+        [JsonIgnore] public bool IsEmpty => this == new FilterDisplay();
+    }
+
+    /// <summary>true, false, or "auto" (read as null, the default), as intrface writes a search setting.</summary>
+    internal sealed class BoolOrAutoConverter : JsonConverter<bool?>
+    {
+        public override bool? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch
+        {
+            JsonTokenType.True => true,
+            JsonTokenType.False => false,
+            JsonTokenType.Null => null,
+            JsonTokenType.String when reader.GetString() == "auto" => null,
+            _ => throw new JsonException("Expected true, false or \"auto\"."),
+        };
+
+        public override void Write(Utf8JsonWriter writer, bool? value, JsonSerializerOptions options)
+        {
+            if (value is { } b) writer.WriteBooleanValue(b); else writer.WriteNullValue();
+        }
+
+        public override bool HandleNull => true;
+    }
+
     /// <summary>One filter a page shows, in the order it is shown.</summary>
     /// <param name="Field">The field, or for the category menu its top level (or its path field).</param>
     /// <param name="Kind">The panel.</param>
@@ -25,6 +112,8 @@ namespace IndxServer.Services
     /// <param name="Levels">The category menu's level fields from the top.</param>
     /// <param name="Separator">The category menu over one path field: what separates its levels.</param>
     /// <param name="Edges">Buckets: the lower edge of each, the last closing the final one.</param>
+    /// <param name="Display">How its panel is drawn, as the owner set it; null, the defaults.</param>
+    /// <param name="StartCollapsed">Its panel starts folded, as the owner set it; null when not.</param>
     public sealed record PlannedFilter(
         string Field,
         FilterKind Kind,
@@ -32,16 +121,20 @@ namespace IndxServer.Services
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ValueCount = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Levels = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Separator = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<double>? Edges = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<double>? Edges = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FilterDisplay? Display = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? StartCollapsed = null);
 
     /// <summary>What a plan is made from: the dataset's field roles and types, and every field's values
     /// over the whole dataset (an empty search with facets). An empty <see cref="Values"/> means the
-    /// values are not known, and nothing is left out for them.</summary>
+    /// values are not known, and nothing is left out for them. <see cref="Lists"/>: the fields whose
+    /// records hold a list of values (genres), where several ticked values narrow; null, not known.</summary>
     public sealed record FilterPlanDataset(
         IReadOnlyList<string> Filterable,
         IReadOnlyList<string> Facetable,
         IReadOnlyDictionary<string, string> FieldTypes,
-        IReadOnlyDictionary<string, IReadOnlyList<string>> Values);
+        IReadOnlyDictionary<string, IReadOnlyList<string>> Values,
+        IReadOnlyCollection<string>? Lists = null);
 
     /// <summary>The page's or the owner's choices. Every one may be left out.</summary>
     public sealed record FilterPlanOptions

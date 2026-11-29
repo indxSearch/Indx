@@ -11,6 +11,44 @@ namespace IndxServer.Data
         {
         }
 
+        /// <summary>The server's own construction (DI picks the constructor it can fill most of):
+        /// a save that touches teams, members or users empties <paramref name="teamAccess"/>.</summary>
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, Services.TeamAccessCache teamAccess)
+            : base(options)
+        {
+            _teamAccess = teamAccess;
+        }
+
+        private readonly Services.TeamAccessCache? _teamAccess;
+
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            bool touches = TouchesTeamAccess();
+            try { return base.SaveChanges(acceptAllChangesOnSuccess); }
+            finally { if (touches) _teamAccess!.Invalidate(); }
+        }
+
+        public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            bool touches = TouchesTeamAccess();
+            try { return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }
+            finally { if (touches) _teamAccess!.Invalidate(); }
+        }
+
+        /// <summary>Whether this save adds, changes or removes a team, a membership or a user: what
+        /// <see cref="Services.TeamContextResolver"/> reads. A user's delete removes its memberships
+        /// by cascade in the database, which the tracker never sees, so the user counts itself.
+        /// Emptied after the save, so a read that raced it is not kept (TeamAccessCache.Version).</summary>
+        private bool TouchesTeamAccess()
+        {
+            if (_teamAccess == null) return false;
+            foreach (var e in ChangeTracker.Entries())
+                if (e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+                    && e.Entity is Team or TeamMember or ApplicationUser)
+                    return true;
+            return false;
+        }
+
         public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<Team> Teams => Set<Team>();

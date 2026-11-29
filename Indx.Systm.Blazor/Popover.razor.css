@@ -22,8 +22,8 @@
     max-width: calc(100vw - 16px);
     /* No scrolling of its own: a SelectField inside opens its list within the panel, and a
        scrolling panel would clip it. A long panel sets its own height and overflow. */
-    padding: var(--spacing);
-    border-radius: var(--radius);
+    padding: var(--indx-spacing);
+    border-radius: var(--indx-radius);
     background: var(--lv2);
     color: var(--lv8);
     outline: none;

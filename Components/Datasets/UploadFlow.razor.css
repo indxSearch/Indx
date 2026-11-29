@@ -4,8 +4,8 @@
 .up-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .up-intro { color: var(--lv5); margin-top: 16px; }
 .up-narrow { max-width: 560px; }
-.up-hint { font: var(--text-xs); color: var(--lv4); }
-.up-help { font: var(--text-xs); color: var(--lv5); }
+.up-hint { font: var(--indx-text-xs); color: var(--lv4); }
+.up-help { font: var(--indx-text-xs); color: var(--lv5); }
 /* Events the reader must not miss (engine error, a cancelled wake being disposed, the analyze
    warning) are systm Alerts; this only keeps them to a readable line length. */
 .up-alert { max-width: 680px; }

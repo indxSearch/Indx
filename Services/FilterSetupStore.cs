@@ -26,6 +26,10 @@ namespace IndxServer.Services
         public FilterKind? Kind { get; set; }
         /// <summary>Buckets: the lower edge of each, the last closing the final one.</summary>
         public List<double>? Edges { get; set; }
+        /// <summary>How its panel is drawn (28 Nov 2026); null, the defaults.</summary>
+        public FilterDisplay? Display { get; set; }
+        /// <summary>Its panel starts folded on a page.</summary>
+        public bool StartCollapsed { get; set; }
     }
 
     /// <summary>

@@ -17,10 +17,14 @@ namespace IndxServer.Services
     /// <param name="Levels">The category menu's level fields from the top.</param>
     /// <param name="Edges">Buckets: the owner's edges.</param>
     /// <param name="IsNew">Not in the owner's saved list: a field that became facetable since.</param>
+    /// <param name="Display">How the owner has its panel drawn; null, the defaults.</param>
+    /// <param name="StartCollapsed">The owner has its panel start folded.</param>
+    /// <param name="IsList">Its records hold a list of values (genres): several ticks narrow by default.</param>
     public sealed record FilterRow(
         string Field, string? FieldType, string DefaultLabel, string? Label, FilterKind DefaultKind, FilterKind? Kind,
         bool Shown, bool ShownByDefault, int? ValueCount, string? LeftOut,
-        IReadOnlyList<string>? Levels, IReadOnlyList<double>? Edges, bool IsNew)
+        IReadOnlyList<string>? Levels, IReadOnlyList<double>? Edges, bool IsNew,
+        FilterDisplay? Display = null, bool StartCollapsed = false, bool IsList = false)
     {
         public string EffectiveLabel => string.IsNullOrWhiteSpace(Label) ? DefaultLabel : Label!;
         public FilterKind EffectiveKind => Kind ?? DefaultKind;
@@ -46,7 +50,8 @@ namespace IndxServer.Services
             Facetable: fields.Where(f => f.Facetable == true).Select(f => f.FieldName).ToList(),
             FieldTypes: fields.Where(f => f.FieldType != null).ToDictionary(f => f.FieldName, f => f.FieldType!),
             Values: facets?.ToDictionary(p => p.Key, p => (IReadOnlyList<string>)p.Value.Select(v => v.Key).ToList())
-                ?? new Dictionary<string, IReadOnlyList<string>>());
+                ?? new Dictionary<string, IReadOnlyList<string>>(),
+            Lists: fields.Where(f => f.IsArray == true).Select(f => f.FieldName).ToHashSet(StringComparer.Ordinal));
 
         /// <summary>The level fields of the Categories setting, from the top, when it is a group
         /// ("category.department", "category.section", ...) every one of which filters and counts; else null.</summary>
@@ -72,14 +77,15 @@ namespace IndxServer.Services
                 if (field == FilterSetup.CategoriesRow)
                 {
                     return new FilterRow(field, null, "Categories", own?.Label, FilterKind.Hierarchy, null,
-                        own?.Shown ?? true, true, null, null, levels, null, isNew);
+                        own?.Shown ?? true, true, null, null, levels, null, isNew, own?.Display, own?.StartCollapsed ?? false);
                 }
                 var planned = byDefault.GetValueOrDefault(field)
                     ?? FilterPlanner.Plan(dataset, new FilterPlanOptions { Fields = [field] })[0];
                 var shownByDefault = byDefault.ContainsKey(field);
                 return new FilterRow(field, dataset.FieldTypes.GetValueOrDefault(field), planned.Label, own?.Label,
                     planned.Kind, own?.Kind, own?.Shown ?? shownByDefault, shownByDefault, planned.ValueCount,
-                    shownByDefault || !valuesKnown ? null : LeftOutBecause(planned), null, own?.Edges, isNew);
+                    shownByDefault || !valuesKnown ? null : LeftOutBecause(planned), null, own?.Edges, isNew,
+                    own?.Display, own?.StartCollapsed ?? false, dataset.Lists?.Contains(field) ?? false);
             }
 
             var order = new List<string>();
@@ -113,14 +119,37 @@ namespace IndxServer.Services
         public static IReadOnlyList<PlannedFilter> Plan(IReadOnlyList<FilterRow> rows) => rows
             .Where(r => r.Shown)
             .Select(r => r.IsCategories
-                ? new PlannedFilter(r.Levels![0], FilterKind.Hierarchy, r.EffectiveLabel, Levels: r.Levels)
+                ? new PlannedFilter(r.Levels![0], FilterKind.Hierarchy, r.EffectiveLabel, Levels: r.Levels,
+                    Display: Shape(r.Display), StartCollapsed: r.StartCollapsed ? true : null)
                 : new PlannedFilter(r.Field, r.EffectiveKind, r.EffectiveLabel, r.ValueCount,
-                    Edges: r.EffectiveKind == FilterKind.Buckets ? r.Edges : null))
+                    Edges: r.EffectiveKind == FilterKind.Buckets ? r.Edges : null,
+                    Display: Shape(r.Display), StartCollapsed: r.StartCollapsed ? true : null))
             .ToList();
+
+        /// <summary>Nothing set is no display: a page reads the defaults without an empty object.</summary>
+        private static FilterDisplay? Shape(FilterDisplay? display) => display is { IsEmpty: false } ? display : null;
+
+        private const int MaxShown = 1000;
+
+        /// <summary>Why a panel cannot be drawn as set, or null: a range with neither the slider nor the
+        /// inputs, a histogram with no slider to sit on, a number listed below 0 or above a thousand, a
+        /// list of nothing before typing with no search field.</summary>
+        private static string? DisplayProblem(FilterSetupField f)
+        {
+            if (f.Display is not { } d) return null;
+            var name = f.Field == FilterSetup.CategoriesRow ? "the category menu" : $"'{f.Field}'";
+            if (d.Slider == false && d.Inputs == false) return $"A range needs the slider or the inputs: {name} has neither.";
+            if (d.Histogram == true && d.Slider == false) return $"The histogram is drawn over the slider: {name} has it without one.";
+            if (d.Shown is < 0 or > MaxShown) return $"The values listed for {name} must be between 0 and {MaxShown}.";
+            // Nothing listed before typing: the search field is the panel (29 Nov 2026).
+            if (d.Shown == 0 && d.Search == false) return $"{name} lists no values before typing and has no search field: it would show nothing.";
+            if (f.Field == FilterSetup.CategoriesRow && d.Sort == FilterSort.Numeric) return "The category menu is ordered by count or A to Z, not as numbers.";
+            return null;
+        }
 
         /// <summary>Why the owner's choices cannot be saved, or null when they can: a field the
         /// dataset cannot filter by, a field named twice, a panel its type cannot have, buckets without
-        /// edges in order, a name too long.</summary>
+        /// edges in order, a name too long, a display that cannot be drawn.</summary>
         public static string? Validate(FilterSetup setup, FilterPlanDataset dataset, IReadOnlyList<string>? levels)
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -130,6 +159,7 @@ namespace IndxServer.Services
                 if (string.IsNullOrWhiteSpace(f.Field)) return "Every row needs a field.";
                 if (!seen.Add(f.Field)) return $"'{f.Field}' is named twice.";
                 if (f.Label?.Length > MaxLabelLength) return $"The name of '{f.Field}' is longer than {MaxLabelLength} characters.";
+                if (DisplayProblem(f) is { } displayProblem) return displayProblem;
                 if (f.Field == FilterSetup.CategoriesRow)
                 {
                     if (levels == null) return "The dataset has no category menu: choose its levels in Categories first.";

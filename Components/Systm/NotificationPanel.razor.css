@@ -47,13 +47,13 @@
 }
 
 .notif-panel-title {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--semi);
     color: var(--lv7);
 }
 
 .notif-mark-all {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
     background: none;
     border: none;
@@ -120,7 +120,7 @@
 }
 
 .notif-title {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--med);
     color: var(--lv7);
     margin: 0 0 2px;
@@ -130,7 +130,7 @@
 }
 
 .notif-body {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
     margin: 0 0 4px;
     display: -webkit-box;
@@ -152,7 +152,7 @@
 }
 
 .notif-panel-footer a {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv5);
     text-decoration: none;
 }

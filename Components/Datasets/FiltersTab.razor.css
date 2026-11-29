@@ -1,38 +1,103 @@
 .filters-tab { display: flex; flex-direction: column; gap: 16px; }
-.filters-note, .filters-error { font: var(--text-sm); color: var(--lv5); margin: 0; }
+.filters-note, .filters-error { font: var(--indx-text-sm); color: var(--lv5); margin: 0; }
 .filters-error { color: var(--CSignal); }
-
-/* The setup beside the column it makes. */
-.filters-layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 20px; align-items: start; }
 .filters-list { min-width: 0; }
 
-/* A row: grip, name, panel, values, shown, move buttons. The head lines up with the cells: the
-   grip and the list's gap after it (4px) are its first column. */
+/* A row: grip, name (with the field's values after its raw name), panel, shown, move buttons. The
+   head lines up with the cells: the grip and the list's gap after it (4px) are its first column.
+   The whole row opens the field (29 Nov 2026); its panel and Shown are its own. */
 .filters-head, .filters-row { display: grid; align-items: center; gap: 10px; }
-.filters-head { grid-template-columns: 24px minmax(0, 1fr) 160px 140px 44px 56px; font: var(--text-xs); color: var(--lv5); padding: 4px 0; border-bottom: 0.5px solid var(--lv3); }
-.filters-row { grid-template-columns: minmax(0, 1fr) 160px 140px 44px; padding: 4px 0; }
+.filters-head { grid-template-columns: 24px minmax(0, 1fr) 200px 44px 56px; font: var(--indx-text-xs); color: var(--lv5); padding: 4px 0; border-bottom: 0.5px solid var(--lv3); }
+.filters-row { grid-template-columns: minmax(0, 1fr) 200px 44px; padding: 6px 4px; border-radius: var(--indx-radius); cursor: pointer; }
+.filters-row:hover { background: var(--lv2); }
+.filters-row:focus-visible { outline: 2px solid var(--lv5); outline-offset: -2px; }
 ::deep .filters-item { border-bottom: 0.5px solid var(--lv2); }
 ::deep .filters-item:last-child { border-bottom: 0; }
 
 .filters-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.filters-raw { display: inline-flex; align-items: center; gap: 6px; font: var(--text-2xs); font-family: var(--font-mono); color: var(--lv5); }
-.filters-panel { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.filters-fixed { font: var(--text-xs); color: var(--lv6); }
-.filters-count { font: var(--text-xs); color: var(--lv6); font-variant-numeric: tabular-nums; }
-.filters-why { color: var(--lv5); }
-.filters-off .filters-name ::deep input { color: var(--lv4); }
+.filters-label { font: var(--indx-text-sm); color: var(--lv8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filters-off .filters-label { color: var(--lv4); }
+.filters-raw { display: inline-flex; align-items: center; gap: 6px; font: var(--indx-text-2xs); font-family: var(--indx-font-mono); color: var(--lv5); }
+/* The panel's select sized to its value (ghost). */
+.filters-panel { display: flex; align-items: center; min-width: 0; cursor: default; }
+.filters-fixed { font: var(--indx-text-xs); color: var(--lv6); }
+.filters-count { color: var(--lv4); font-variant-numeric: tabular-nums; }
+.filters-labelled { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 
-/* The column as a page draws it. */
-.filters-preview { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 0.5px solid var(--lv3); }
-.filters-preview-title { font: var(--text-xs); color: var(--lv5); margin: 0 0 4px; font-weight: normal; }
-.filters-preview-panel { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; background: var(--lv1); font: var(--text-sm); color: var(--lv7); }
-.filters-preview-kind { font: var(--text-xs); color: var(--lv5); }
+/* The open field: a wide modal, the drawing and its picker on the left, the settings in groups. */
+.filters-tab ::deep .filters-modal { max-width: 920px; width: 94vw; gap: 16px; }
+.filters-modal-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 28px; align-items: start; }
+.filters-modal-left { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; min-width: 0; }
+.filters-modal-left > .filters-stage, .filters-modal-left > .filters-picker { align-self: stretch; }
+.filters-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 24px; }
+.filters-group { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; min-width: 0; padding-top: 8px; border-top: 0.5px solid var(--lv3); }
+.filters-group-title { margin: 0; color: var(--lv7); font: var(--indx-text-xs); font-weight: var(--med); }
+.filters-group ::deep .indx-toggle-wrapper { white-space: nowrap; }
+.filters-modal-actions { display: flex; align-items: center; gap: 8px; }
+.filters-modal-step { margin-left: auto; display: inline-flex; gap: 2px; }
+
+/* The drawing: on the filter panels' own background, as a page has it; nothing in it to tick. */
+.filters-stage { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--indx-radius); background: var(--filter-panel-background, var(--lv0)); }
+.filters-stage-title { font: var(--indx-text-2xs); color: var(--lv5); }
+.filters-drawing { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border: 0.5px solid var(--lv3); border-radius: var(--indx-radius); pointer-events: none; }
+.filters-d-head { display: flex; justify-content: space-between; align-items: center; font: var(--indx-text-sm); font-weight: var(--med); color: var(--lv8); }
+.filters-d-head ::deep svg { color: var(--lv5); }
+.filters-d-faint { font: var(--indx-text-2xs); color: var(--lv5); }
+.filters-d-list { display: flex; flex-direction: column; gap: 5px; }
+.filters-d-item { display: flex; align-items: center; gap: 7px; font: var(--indx-text-xs); color: var(--lv7); min-width: 0; }
+.filters-d-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filters-d-count { font: var(--indx-text-2xs); color: var(--lv5); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.filters-d-box, .filters-d-radio { flex: none; width: 10px; height: 10px; border: 1px solid var(--lv5); box-sizing: border-box; }
+.filters-d-box { border-radius: 2px; }
+.filters-d-radio { border-radius: 50%; }
+.filters-d-box.filters-d-on { background: var(--lv8); border-color: var(--lv8); }
+.filters-d-radio.filters-d-on { background: radial-gradient(circle, var(--lv8) 0 2.5px, transparent 3px); border-color: var(--lv8); }
+.filters-d-cloud { display: flex; flex-wrap: wrap; gap: 4px; }
+.filters-d-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--lv2); font: var(--indx-text-2xs); color: var(--lv7); }
+.filters-d-pill.filters-d-on { background: var(--lv8); color: var(--lv0); }
+.filters-d-pill.filters-d-on .filters-d-count { color: var(--lv3); }
+.filters-d-more { font: var(--indx-text-2xs); color: var(--lv5); text-decoration: underline; text-underline-offset: 2px; }
+.filters-d-search { font: var(--indx-text-2xs); color: var(--lv4); padding: 3px 8px; border-radius: var(--indx-radius); background: var(--lv1); }
+.filters-d-bars { display: flex; align-items: flex-end; gap: 2px; height: 16px; }
+.filters-d-bars span { flex: 1; background: var(--lv3); }
+.filters-d-track { position: relative; display: block; height: 2px; background: var(--lv6); margin: 5px; }
+.filters-d-track span { position: absolute; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--lv0); border: 1px solid var(--lv6); }
+.filters-d-track span:first-child { left: -4px; }
+.filters-d-track span:last-child { right: -4px; }
+.filters-d-inputs { display: flex; gap: 8px; }
+.filters-d-inputs span { flex: 1; font: var(--indx-text-2xs); color: var(--lv6); border: 0.5px solid var(--lv3); padding: 2px 6px; font-variant-numeric: tabular-nums; }
+.filters-d-switch { position: relative; flex: none; width: 20px; height: 11px; border-radius: 999px; background: var(--lv3); }
+.filters-d-switch span { position: absolute; top: 2px; left: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--lv0); }
+
+/* The panel to pick, each a small drawing. */
+.filters-picker { display: flex; flex-wrap: wrap; gap: 4px; }
+.filters-look-pick { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; padding: 6px 4px; border: 0.5px solid var(--lv3); border-radius: var(--indx-radius); }
+.filters-look-pick:hover { background: var(--lv2); }
+.filters-look-pick:focus-visible { outline: 2px solid var(--lv5); outline-offset: 1px; }
+.filters-look-on, .filters-look-on:hover { background: var(--lv2); border-color: var(--lv6); }
+.filters-look-label { font: var(--indx-text-2xs); color: var(--lv6); text-align: center; }
+.filters-look-on .filters-look-label { color: var(--lv8); }
+.filters-thumb { display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 40px; height: 24px; }
+.filters-thumb-row { display: flex; align-items: center; gap: 3px; }
+.filters-thumb-row .filters-d-box, .filters-thumb-row .filters-d-radio { width: 6px; height: 6px; }
+.filters-thumb-row .filters-d-radio.filters-d-on { background: var(--lv8); }
+.filters-thumb-line { display: block; width: 22px; height: 2px; background: var(--lv4); }
+.filters-thumb-cloud { display: flex; flex-wrap: wrap; align-content: center; gap: 2px; }
+.filters-thumb-pill { display: block; height: 6px; border-radius: 999px; background: var(--lv3); }
+.filters-thumb-pill.filters-d-on { background: var(--lv8); }
+.filters-thumb-bars { display: flex; align-items: flex-end; gap: 1px; height: 9px; }
+.filters-thumb-bars span { flex: 1; background: var(--lv3); }
+.filters-thumb .filters-d-track { margin: 3px; }
+.filters-thumb .filters-d-track span { width: 6px; height: 6px; top: -3px; }
+.filters-thumb .filters-d-switch { width: 14px; height: 8px; }
+.filters-thumb .filters-d-switch span { width: 4px; height: 4px; }
 
 @media (max-width: 900px) {
-    .filters-layout { grid-template-columns: 1fr; }
-    .filters-preview { position: static; }
     .filters-head { display: none; }
     .filters-row { grid-template-columns: minmax(0, 1fr) 44px; }
-    .filters-row > :nth-child(2), .filters-row > :nth-child(3) { grid-column: 1; }
-    .filters-row > :nth-child(4) { grid-column: 2; grid-row: 1; }
+    .filters-row > :nth-child(2) { grid-column: 1; }
+    .filters-row > :nth-child(3) { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 760px) {
+    .filters-modal-body { grid-template-columns: 1fr; }
 }

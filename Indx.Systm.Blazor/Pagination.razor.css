@@ -25,5 +25,5 @@
     min-width: 20px;
     color: var(--lv5);
 }
-.indx-pagination-micro .indx-pagination-gap { height: 30px; font: var(--text-xs); }
-.indx-pagination-default .indx-pagination-gap { height: 40px; font: var(--text-sm); }
+.indx-pagination-micro .indx-pagination-gap { height: 30px; font: var(--indx-text-xs); }
+.indx-pagination-default .indx-pagination-gap { height: 40px; font: var(--indx-text-sm); }

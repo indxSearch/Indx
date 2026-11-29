@@ -8,7 +8,7 @@
     padding: 8px 12px 8px 16px;
     background: var(--lv8);
     color: var(--lv0);
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
 }
 .security-strip-text { flex: 1 1 320px; min-width: 0; }
 .security-strip-muted { opacity: 0.75; margin-left: 4px; }

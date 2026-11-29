@@ -5,7 +5,7 @@
 }
 
 .indx-datepicker-label {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv6);
 }
 
@@ -20,7 +20,7 @@
     width: 100%;
     min-width: 160px;
     border: 1px solid var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: transparent;
     box-sizing: border-box;
     overflow: hidden;
@@ -68,7 +68,7 @@
     padding: 0 10px 0 0;
     border: none;
     background: transparent;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-family: inherit;
     color: var(--lv7);
 }
@@ -103,7 +103,7 @@
     gap: 6px;
     padding: 10px;
     background: var(--lv1);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 .indx-datepicker-header {
@@ -113,7 +113,7 @@
 }
 
 .indx-datepicker-month {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--med);
     color: var(--lv7);
 }
@@ -129,7 +129,7 @@
     background: transparent;
     color: var(--lv5);
     cursor: pointer;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 .indx-datepicker-nav:hover {
@@ -145,7 +145,7 @@
 }
 
 .indx-datepicker-weekday {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     color: var(--lv4);
     text-align: center;
     padding: 4px 0;
@@ -158,12 +158,12 @@
     width: 30px;
     height: 30px;
     padding: 0;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     border: none;
     background: transparent;
     color: var(--lv7);
     cursor: pointer;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 .indx-datepicker-day:hover {
@@ -186,6 +186,6 @@
 }
 
 .indx-datepicker-error-text {
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     color: var(--CSignal);
 }

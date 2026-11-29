@@ -55,19 +55,19 @@
 }
 
 .indx-tab-micro {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     height: 30px;
     padding: 0 10px;
 }
 
 .indx-tab-default {
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     height: 40px;
     padding: 0 15px;
 }
 
 .indx-tab-large {
-    font: var(--text-base);
+    font: var(--indx-text-base);
     height: 50px;
     padding: 0 20px;
 }
@@ -87,12 +87,12 @@
 .indx-tab-badge {
     display: inline-block;
     padding: 0 5px;
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     font-weight: var(--med);
     line-height: 14px;
     color: var(--lv0);
     background: var(--CSignal);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 /* Information rather than a call to act: the info blue of Chart's markers, dark ink in both themes. */
@@ -116,7 +116,7 @@
 .indx-tabs-button .indx-tab {
     border-bottom: none;
     margin-bottom: 0;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     gap: 7px;
 }
 

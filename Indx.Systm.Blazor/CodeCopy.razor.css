@@ -9,13 +9,13 @@
     box-sizing: border-box;
     background: var(--lv3);
     border: none;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
 }
 
 /* One line always: a long command scrolls sideways rather than wrapping the field taller. */
 .indx-codecopy-code {
     min-width: 0;
-    font-family: var(--font-mono);
+    font-family: var(--indx-font-mono);
     font-size: 12px;
     color: var(--lv8);
     white-space: nowrap;

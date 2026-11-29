@@ -84,7 +84,7 @@
                nowhere else: an account is not found by the address a provider gives. *@
             <div style="margin-top: 28px;">
                 <h3 style="margin-bottom: 4px;">Sign-in methods</h3>
-                <p style="font:var(--text-xs); color:var(--lv4); margin:0 0 16px;">
+                <p style="font:var(--indx-text-xs); color:var(--lv4); margin:0 0 16px;">
                     Add a Google or Microsoft account to sign in with it instead of your password.
                 </p>
 
@@ -136,7 +136,7 @@
 
         <div style="margin-top: 28px;">
             <h3 style="margin-bottom: 4px;">Display</h3>
-            <p style="font:var(--text-xs); color:var(--lv4); margin:0 0 16px;">
+            <p style="font:var(--indx-text-xs); color:var(--lv4); margin:0 0 16px;">
                 How the console looks for you. Changes apply at once.
             </p>
 
@@ -151,7 +151,7 @@
 
         <div style="margin-top: 28px;">
             <h3 style="margin-bottom: 4px;">Notifications</h3>
-            <p style="font:var(--text-xs); color:var(--lv4); margin:0 0 16px;">
+            <p style="font:var(--indx-text-xs); color:var(--lv4); margin:0 0 16px;">
                 Choose how you're notified for each event. <strong>In-app</strong> shows in the bell menu; <strong>Email</strong> sends a message.
             </p>
 
@@ -170,7 +170,7 @@
                         <tr style="border-top: 1px solid var(--lv2);">
                             <td style="padding: 12px 32px 12px 0;">
                                 <div style="color: var(--lv7);">@info.Label</div>
-                                <div style="font:var(--text-xs); color: var(--lv4);">@info.Description</div>
+                                <div style="font:var(--indx-text-xs); color: var(--lv4);">@info.Description</div>
                             </td>
                             <td style="text-align:center; padding: 12px 16px;">
                                 <ToggleSwitch AriaLabel="@($"In-app: {info.Label}")" Checked="@state.InApp" CheckedChanged="@(v => SaveNotificationPref(info.Type, inApp: v))" />

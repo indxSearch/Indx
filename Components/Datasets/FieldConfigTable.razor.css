@@ -37,10 +37,10 @@
     width: 70px;
     padding: 10px;
     height: 30px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     background: transparent;
     border: 1px solid var(--lv3);
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     color: var(--lv7);
     box-sizing: border-box;
 }
@@ -123,7 +123,7 @@
    hook for tests and for anything that needs to find these rows. */
 
 .indx-group-note {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--book);
     color: var(--lv4);
 }
@@ -150,10 +150,10 @@
     transform: translateX(-50%);
     background: var(--lv7);
     color: var(--lv1);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--book);
     padding: 6px 10px;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     white-space: normal;
     width: 200px;
     z-index: 100;
@@ -210,7 +210,7 @@ th:last-child .indx-th-tip::after {
     background: var(--lv5);
     color: var(--lv1);
     padding: 7px 10px;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     text-align: left;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -249,7 +249,7 @@ td:first-child:hover {
 /* Capped at three lines to keep the panel a readable size. A 160-character sample would otherwise
    run to five or six lines, which reads as a wall rather than as a sample. */
 .indx-field-pop-value {
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     font-weight: var(--book);
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -262,13 +262,13 @@ td:first-child:hover {
    the table background where lv4 reads as secondary, while the panel's ground is lv5, and lv4 on
    lv5 is almost the same tone. lv3 is the equivalent step down from the panel's own text colour. */
 .indx-field-pop-note {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--book);
     color: var(--lv3);
 }
 
 .indx-field-pop-flag {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--med);
     color: var(--lv3);
 }
@@ -333,7 +333,7 @@ td:first-child:hover {
     gap: 10px;
     min-height: 40px;
     padding: 0 15px;
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     border: 0.5px solid var(--lv3);
     background: var(--lv1);
     min-width: 0;
@@ -354,7 +354,7 @@ td:first-child:hover {
 }
 
 .indx-field-card-state {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--book);
     color: var(--lv5);
 }
@@ -364,7 +364,7 @@ td:first-child:hover {
     flex-direction: column;
     gap: 2px;
     padding: 8px 15px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--book);
     color: var(--lv5);
 }
@@ -394,7 +394,7 @@ td:first-child:hover {
 }
 
 .indx-fields-empty {
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     color: var(--lv4);
     padding: 12px 0;
 }
@@ -404,7 +404,7 @@ td:first-child:hover {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     font-weight: var(--book);
     color: var(--lv5);
     white-space: nowrap;

@@ -7,7 +7,7 @@
     align-self: flex-start;
     margin: 0 -4px;
     padding: 3px 6px 3px 4px;
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     line-height: 18px;
     color: var(--lv5);
     background: none;
@@ -24,7 +24,7 @@
     margin: 4px 0 2px 6px;
     padding: 2px 0 2px 14px;
     border-left: 2px solid var(--lv2);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
     line-height: 1.55;
     color: var(--lv5);
     white-space: pre-wrap;

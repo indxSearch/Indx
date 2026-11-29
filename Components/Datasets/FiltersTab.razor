@@ -4,8 +4,11 @@
    decide (FilterPlanner, the same as intrface's planFilters); a field that becomes facetable later
    is added at the end, shown if the rules show it. A working copy saved with the SaveBar. Needs the
    built index for the values: mounted only while the dataset is Ready, never waking one.
-   Mockup: indx-react-ui-mockups/filter-setup, variant A. *@
+   Mockup: indx-react-ui-mockups/filter-setup, variant F (29 Nov 2026): a row is the field, its panel
+   and Shown, and the whole row opens it in a wide modal, around a drawing of its panel as a page will
+   draw it, made from the dataset's own values in the order and number the settings give. *@
 @using Indx.Api
+@using System.Globalization
 @inherits DatasetTabBase
 @inject FilterSetupStore Store
 @inject DatasetMetadataStore Metadata
@@ -14,8 +17,8 @@
 
 <div class="filters-tab">
     <p class="indx-section-help">
-        The filters a search page offers, in this order, with these names. Any page reads them, with
-        intrface's AutoFilters or with panels of its own. Nothing here is required: a field you leave
+        The filter panels a search page shows, in this order, with these names, each drawn as set here.
+        Any page reads them, with intrface's AutoFilters or with panels of its own. Nothing here is required: a field you leave
         alone gets what Indx chooses by itself, and a new field shows up at the end.
     </p>
 
@@ -30,50 +33,83 @@
     else
     {
         <ReadOnlyArea Editable="@Ctx.IsEditor">
-        <div class="filters-layout">
-            <div class="filters-list">
-                <div class="filters-head" aria-hidden="true"><span></span><span>Name</span><span>Panel</span><span>Values</span><span>Shown</span><span></span></div>
-                <SortableList TItem="EditRow" Items="_rows" ItemsChanged="@(rows => _rows = rows.ToList())" Key="@(r => r.Field)"
-                              Label="@(r => r.Name)" MoveButtons="true" Disabled="@(!Ctx.IsEditor)" AriaLabel="Filters" ItemClass="filters-item">
-                    <div class="filters-row @(context.Shown ? "" : "filters-off")">
-                        <div class="filters-name">
-                            <InputField @bind-Value="context.Label" placeholder="@context.DefaultLabel" aria-label="@($"{context.Field}: name")" />
-                            <span class="filters-raw">
-                                @(context.IsCategories ? string.Join(" › ", context.Levels ?? []) : context.Field)
-                                @if (context.IsNew) { <Chip Size="micro">New</Chip> }
-                            </span>
-                        </div>
-                        <div class="filters-panel">
-                            @if (context.IsCategories)
-                            {
-                                <span class="filters-fixed">Category menu</span>
-                            }
-                            else
-                            {
-                                <SelectField Size="micro" Options="@KindOptions(context)" Value="@(context.Kind?.ToString() ?? Auto)"
-                                             ValueChanged="@(v => context.Kind = v == Auto ? null : Enum.Parse<FilterKind>(v!))" aria-label="@($"{context.Field}: panel")" />
-                                @if ((context.Kind ?? context.DefaultKind) == FilterKind.Buckets)
-                                {
-                                    <InputField @bind-Value="context.EdgesText" placeholder="0, 50, 100, 200" aria-label="@($"{context.Field}: bucket edges")" />
-                                }
-                            }
-                        </div>
-                        <span class="filters-count" title="@(context.LeftOut == null ? null : $"Indx leaves it out: {context.LeftOut}")">
-                            @(context.ValueCount?.ToString("N0") ?? "")
-                            @if (context.LeftOut != null && !context.Shown) { <span class="filters-why"> @context.LeftOut</span> }
+        <div class="filters-list">
+            <div class="filters-head" aria-hidden="true"><span></span><span>Name</span><span>Panel</span><span>Shown</span><span></span></div>
+            <SortableList TItem="EditRow" Items="_rows" ItemsChanged="@(rows => _rows = rows.ToList())" Key="@(r => r.Field)"
+                          Label="@(r => r.Name)" MoveButtons="true" Disabled="@(!Ctx.IsEditor)" AriaLabel="Filter panels" ItemClass="filters-item">
+                @* The whole row opens the field; its panel and Shown are its own controls. *@
+                <div class="filters-row @(context.Shown ? "" : "filters-off")" role="button" tabindex="0"
+                     aria-label="@($"{context.Name}: open its settings")" @onclick="@(() => OpenRow(context))"
+                     @onkeydown="@(e => { if (e.Key == "Enter") OpenRow(context); })">
+                    <div class="filters-name">
+                        <span class="filters-label">@context.Name</span>
+                        <span class="filters-raw">
+                            @(context.IsCategories ? string.Join(" › ", context.Levels ?? []) : context.Field)
+                            @* The values after the raw name: a count, or why Indx leaves the field out when it is hidden. *@
+                            @if (context.LeftOut != null && !context.Shown) { <span class="filters-count">(@context.LeftOut)</span> }
+                            else if (context.ValueCount is { } n) { <span class="filters-count">(@n.ToString("N0"))</span> }
+                            @if (context.IsNew) { <Chip Size="micro">New</Chip> }
                         </span>
-                        <ToggleSwitch Variant="positive" @bind-Checked="context.Shown" AriaLabel="@($"Show {context.Name}")" />
                     </div>
-                </SortableList>
-            </div>
-            <aside class="filters-preview" aria-label="The filter column">
-                <h3 class="filters-preview-title">As a page shows it</h3>
-                @foreach (var r in _rows.Where(r => r.Shown))
-                {
-                    <div class="filters-preview-panel"><span>@r.Name</span><span class="filters-preview-kind">@KindName(r.Kind ?? r.DefaultKind)</span></div>
-                }
-            </aside>
+                    <div class="filters-panel" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                        @if (context.IsCategories)
+                        {
+                            <span class="filters-fixed">Category menu</span>
+                        }
+                        else
+                        {
+                            <SelectField Size="micro" Variant="ghost" Options="@KindOptions(context)" Value="@(context.Kind?.ToString() ?? Auto)"
+                                         ValueChanged="@(v => context.Kind = v == Auto ? null : Enum.Parse<FilterKind>(v!))" aria-label="@($"{context.Field}: panel")" />
+                        }
+                    </div>
+                    <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                        <ToggleSwitch Variant="positive" @bind-Checked="context.Shown" AriaLabel="@($"Show {context.Name}")" />
+                    </span>
+                </div>
+            </SortableList>
         </div>
+        @if (OpenEditRow is { } open)
+        {
+            var at = _rows.IndexOf(open);
+            <Modal Open="true" OpenChanged="@(v => { if (!v) _openField = null; })" Title="@open.Name" Class="filters-modal">
+                <div class="filters-modal-body">
+                    <div class="filters-modal-left">
+                        <span class="filters-raw">@About(open)</span>
+                        <ToggleSwitch Variant="positive" Label="Shown on a page" @bind-Checked="open.Shown" />
+                        @if (open.LeftOut != null)
+                        {
+                            <p class="filters-note">Indx leaves it out by itself: @open.LeftOut. Show it to offer it anyway; its panel gets a search field.</p>
+                        }
+                        <div class="filters-stage">
+                            <span class="filters-stage-title">As a page shows it</span>
+                            @Drawing(open)
+                        </div>
+                        @if (!open.IsCategories && LooksOf(open).Count > 1)
+                        {
+                            <div class="filters-picker" role="radiogroup" aria-label="@($"{open.Name}: panel")">
+                                @foreach (var look in LooksOf(open))
+                                {
+                                    var id = look;
+                                    <button type="button" role="radio" aria-checked="@(LookOf(open) == id ? "true" : "false")"
+                                            class="filters-look-pick @(LookOf(open) == id ? "filters-look-on" : "")" title="@LookName(id)" @onclick="@(() => Pick(open, id))">
+                                        @Thumb(id)
+                                        <span class="filters-look-label">@LookName(id)</span>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <div class="filters-groups">@Groups(open)</div>
+                </div>
+                <div class="filters-modal-actions">
+                    <Button Variant="primary" Size="micro" @onclick="@(() => _openField = null)">Done</Button>
+                    <span class="filters-modal-step">
+                        <Button Variant="ghost" Size="micro" IconLeft="DatasetIcons.MoveUp" Disabled="@(at <= 0)" @onclick="@(() => _openField = _rows[at - 1].Field)">Previous field</Button>
+                        <Button Variant="ghost" Size="micro" IconLeft="DatasetIcons.MoveDown" Disabled="@(at >= _rows.Count - 1)" @onclick="@(() => _openField = _rows[at + 1].Field)">Next field</Button>
+                    </span>
+                </div>
+            </Modal>
+        }
         </ReadOnlyArea>
 
         @if (_error != null) { <p class="filters-error">@_error</p> }
@@ -108,6 +144,28 @@
         public IReadOnlyList<string>? Levels { get; init; }
         public string? EdgesText { get; set; }
         public bool IsNew { get; init; }
+        // How the panel is drawn (28 Nov 2026), every setting at its value; what a page reads is only
+        // what differs from the defaults (DisplayOf). A range is three layers, histogram, slider and Min
+        // and Max; a list its control, how many are shown, kept values, a search field and counts.
+        public bool Histogram { get; set; }
+        public bool Slider { get; set; } = true;
+        public bool Inputs { get; set; } = true;
+        public FilterControl Control { get; set; }
+        public string? ShownText { get; set; } = DefaultShown.ToString();
+        public bool Preserve { get; set; }
+        public string Search { get; set; } = Auto;
+        public bool Counts { get; set; } = true;
+        // The order of the list and how several ticks combine (29 Nov 2026): Auto is what a page
+        // does without a setting, as numbers for a number else by count, any unless the field holds lists.
+        public string Sort { get; set; } = Auto;
+        public bool KeepOrder { get; set; }
+        public string Match { get; set; } = Auto;
+        public bool IsList { get; init; }
+        public bool StartCollapsed { get; set; }
+        /// <summary>Its values over the dataset with their counts, as the engine's facets give them:
+        /// what its drawing lists. A category menu's are its top level's.</summary>
+        public IReadOnlyList<KeyValuePair<string, int>> Values { get; init; } = [];
+        public FilterKind Effective => Kind ?? DefaultKind;
         public bool IsCategories => Field == FilterSetup.CategoriesRow;
         public string Name => string.IsNullOrWhiteSpace(Label) ? DefaultLabel : Label!;
     }
@@ -134,14 +192,30 @@
             if (engine == null || Ctx.EngineState != SystemState.Ready) { _error = "The dataset is not ready."; return; }
             var setup = Store.Load(Ctx.TeamId, Ctx.Name);
             var category = Metadata.LoadCategory(Ctx.TeamId, Ctx.Name);
-            // Off the circuit thread: the values are an empty search with facets.
-            var rows = await Task.Run(() => DatasetFilters.Read(engine, category, setup, out _, out _));
+            // Off the circuit thread: the values are an empty search with facets, kept for the drawings.
+            IReadOnlyDictionary<string, KeyValuePair<string, int>[]>? facets = null;
+            var rows = await Task.Run(() =>
+            {
+                facets = DatasetFilters.ValuesOf(engine);
+                var dataset = DatasetFilters.DatasetOf(engine.GetFieldConfiguration(), facets);
+                return DatasetFilters.Rows(dataset, DatasetFilters.CategoryLevels(category, dataset), setup);
+            });
             _hasSaved = setup is { Fields.Count: > 0 };
             _rows = rows.Select(r => new EditRow
             {
                 Field = r.Field, FieldType = r.FieldType, DefaultLabel = r.DefaultLabel, Label = r.Label,
-                DefaultKind = r.DefaultKind, Kind = r.Kind, Shown = r.Shown, ValueCount = r.ValueCount, LeftOut = r.LeftOut,
+                DefaultKind = r.DefaultKind, Shown = r.Shown, ValueCount = r.ValueCount, LeftOut = r.LeftOut,
                 Levels = r.Levels, EdgesText = r.Edges == null ? null : string.Join(", ", r.Edges), IsNew = r.IsNew,
+                // A saved Buttons panel is a list drawn as buttons, as the panel menu now offers it.
+                Kind = r.Kind == FilterKind.Buttons ? FilterKind.Values : r.Kind,
+                Histogram = r.Display?.Histogram ?? false, Slider = r.Display?.Slider ?? true, Inputs = r.Display?.Inputs ?? true,
+                Control = r.Display?.Control ?? (r.Kind == FilterKind.Buttons ? FilterControl.Buttons : FilterControl.Checkboxes),
+                ShownText = (r.Display?.Shown ?? DefaultShown).ToString(), Preserve = r.Display?.Preserve ?? false,
+                Search = r.Display?.Search switch { true => "on", false => "off", null => Auto }, Counts = r.Display?.Counts ?? true,
+                Sort = r.Display?.Sort?.ToString() ?? Auto, KeepOrder = r.Display?.KeepOrder ?? false,
+                Match = r.Display?.Match?.ToString() ?? Auto, IsList = r.IsList,
+                Values = facets?.GetValueOrDefault(r.IsCategories ? r.Levels![0] : r.Field) ?? [],
+                StartCollapsed = r.StartCollapsed,
             }).ToList();
             _savedJson = Json(ToSetup(out _));
         }
@@ -172,10 +246,273 @@
             setup.Fields.Add(new FilterSetupField
             {
                 Field = r.Field, Label = string.IsNullOrWhiteSpace(r.Label) ? null : r.Label.Trim(), Shown = r.Shown, Kind = r.Kind, Edges = edges,
+                Display = DisplayOf(r, ref edgesError), StartCollapsed = r.StartCollapsed,
             });
         }
         return setup;
     }
+
+    private const int DefaultShown = 10;
+
+    /// <summary>What a page reads of a row's settings: only what differs from the defaults, and only
+    /// what its panel has; null when nothing does. A shown count that is no whole number is said.</summary>
+    private static FilterDisplay? DisplayOf(EditRow r, ref string? error)
+    {
+        FilterControl? control = r.Control == FilterControl.Checkboxes ? null : r.Control;
+        bool? counts = r.Counts ? null : false;
+        FilterDisplay? d = r.Effective switch
+        {
+            FilterKind.Range => new FilterDisplay
+            {
+                Histogram = r.Slider && r.Histogram ? true : null,
+                Slider = r.Slider ? null : false,
+                Inputs = !r.Slider || r.Inputs ? null : false,
+            },
+            FilterKind.Values => new FilterDisplay
+            {
+                Control = control, Counts = counts,
+                Shown = ShownOf(r, ref error) is var n && n != DefaultShown ? n : null,
+                Preserve = r.Preserve ? true : null,
+                Search = r.Search switch { "on" => true, "off" => false, _ => null },
+                Sort = Enum.TryParse<FilterSort>(r.Sort, out var sort) ? sort : null,
+                KeepOrder = r.KeepOrder ? true : null,
+                Match = Enum.TryParse<FilterMatch>(r.Match, out var match) ? match : null,
+            },
+            FilterKind.Buckets => new FilterDisplay { Control = control, Counts = counts },
+            FilterKind.Hierarchy => new FilterDisplay { Sort = r.Sort == nameof(FilterSort.Alphabetical) ? FilterSort.Alphabetical : null },
+            _ => null,
+        };
+        return d is { IsEmpty: false } ? d : null;
+    }
+
+    private static int ShownOf(EditRow r, ref string? error)
+    {
+        if (int.TryParse(r.ShownText, out var n) && n >= 0) return n;
+        error ??= $"The values listed for {r.Name} must be a whole number, 0 or more.";
+        return DefaultShown;
+    }
+
+
+    private static IEnumerable<SelectField.SelectOption> SortOptions(EditRow r) =>
+    [
+        new($"Auto ({(r.FieldType == "Number" ? "by value" : "most records first")})", Auto),
+        new("Most records first", nameof(FilterSort.Count)),
+        new("A to Z", nameof(FilterSort.Alphabetical)),
+        new("By value, smallest first", nameof(FilterSort.Numeric)),
+    ];
+
+    private static readonly IEnumerable<SelectField.SelectOption> CategorySortOptions =
+        [new("Most records first", Auto), new("A to Z", nameof(FilterSort.Alphabetical))];
+
+    private static IEnumerable<SelectField.SelectOption> MatchOptions(EditRow r) =>
+    [
+        new($"Auto ({(r.IsList ? "records with every one" : "records with any of them")})", Auto),
+        new("Records with every one", nameof(FilterMatch.All)),
+        new("Records with any of them", nameof(FilterMatch.Any)),
+    ];
+
+    private static readonly IEnumerable<SelectField.SelectOption> SearchOptions =
+        [new("Auto (a long list)", Auto), new("Always", "on"), new("Never", "off")];
+
+    // ── The open field (variant F, 29 Nov 2026) ──────────────────────────────────────────────────
+    private string? _openField;
+    private EditRow? OpenEditRow => _openField == null ? null : _rows?.FirstOrDefault(r => r.Field == _openField);
+    private void OpenRow(EditRow r) => _openField = r.Field;
+
+    /// <summary>The field in a line: its raw name, type, whether a record holds a list, how many values.</summary>
+    private static string About(EditRow r) => r.IsCategories
+        ? string.Join(" › ", r.Levels ?? [])
+        : $"{r.Field}, {(r.FieldType ?? "text").ToLowerInvariant()}{(r.IsList ? ", a list per record" : "")}{(r.ValueCount is { } n ? $", {n:N0} values" : "")}";
+
+    /// <summary>The panels a field can be drawn as, as the picker offers them: a list's three controls,
+    /// and for a number a range and buckets, for true and false a switch.</summary>
+    private static IReadOnlyList<string> LooksOf(EditRow r) =>
+        r.FieldType == "Number" ? ["Checkboxes", "Radio", "Buttons", "Range", "Buckets"]
+        : r.DefaultKind == FilterKind.Toggle ? ["Toggle", "Checkboxes", "Radio", "Buttons"]
+        : ["Checkboxes", "Radio", "Buttons"];
+
+    private static string LookOf(EditRow r) => r.Effective == FilterKind.Values ? r.Control.ToString() : r.Effective.ToString();
+
+    private static string LookName(string id) => id switch
+    {
+        "Checkboxes" => "Checkboxes", "Radio" => "Radio buttons", "Buttons" => "Buttons",
+        "Range" => "Range", "Buckets" => "Buckets", _ => "Switch",
+    };
+
+    /// <summary>A look picked: the panel (Auto when it is the rules' own) and a list's control.</summary>
+    private static void Pick(EditRow r, string id)
+    {
+        var kind = id is "Checkboxes" or "Radio" or "Buttons" ? FilterKind.Values : Enum.Parse<FilterKind>(id);
+        r.Kind = kind == r.DefaultKind ? null : kind;
+        if (kind == FilterKind.Values) r.Control = Enum.Parse<FilterControl>(id);
+    }
+
+    private static readonly int[] Bars = [3, 7, 11, 16, 13, 9, 12, 7, 5, 3, 2, 1];
+
+    /// <summary>The values in the order a page lists them: as numbers for a number unless the owner chose
+    /// otherwise, else by count, or A to Z.</summary>
+    private static List<KeyValuePair<string, int>> Ordered(EditRow r)
+    {
+        var values = r.Values.Where(v => v.Key is not ("" or "null")).ToList();
+        var sort = r.Sort == Auto ? (r.FieldType == "Number" ? nameof(FilterSort.Numeric) : nameof(FilterSort.Count)) : r.Sort;
+        if (r.IsCategories && r.Sort == Auto) sort = nameof(FilterSort.Count);
+        return sort switch
+        {
+            nameof(FilterSort.Numeric) => values.OrderBy(v => double.TryParse(v.Key, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : double.MaxValue).ThenBy(v => v.Key, StringComparer.Ordinal).ToList(),
+            nameof(FilterSort.Alphabetical) => values.OrderBy(v => v.Key, StringComparer.CurrentCulture).ToList(),
+            _ => values.OrderByDescending(v => v.Value).ToList(),
+        };
+    }
+
+    /// <summary>The bucket edges as ranges, "0 to 50", from what the owner typed; none until two parse.</summary>
+    private static List<string> Buckets(EditRow r)
+    {
+        var edges = (r.EdgesText ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(e => double.TryParse(e, NumberStyles.Float, CultureInfo.InvariantCulture, out _)).ToList();
+        return edges.Zip(edges.Skip(1), (a, b) => $"{a} to {b}").ToList();
+    }
+
+    /// <summary>The panel as a page will draw it, small: the dataset's values in the control, order and
+    /// number the settings give, a range's layers, a switch. Drawn, not live: nothing in it can be ticked.</summary>
+    private RenderFragment Drawing(EditRow r) => __builder =>
+    {
+        var k = r.Effective;
+        var listed = Math.Min(int.TryParse(r.ShownText, out var n) && n >= 0 ? n : DefaultShown, 6);
+        <div class="filters-drawing" aria-hidden="true">
+            <div class="filters-d-head"><span>@r.Name</span>@((r.StartCollapsed ? DatasetIcons.ChevronRight : DatasetIcons.ChevronDown)(14))</div>
+            @if (r.StartCollapsed)
+            {
+                <span class="filters-d-faint">Starts folded: the visitor opens it</span>
+            }
+            else if (k == FilterKind.Toggle)
+            {
+                <span class="filters-d-item"><span class="filters-d-switch"><span></span></span>@r.Name</span>
+            }
+            else if (k == FilterKind.Range)
+            {
+                var numbers = r.Values.Select(v => double.TryParse(v.Key, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : (double?)null).OfType<double>().ToList();
+                @if (r.Slider && r.Histogram) { <div class="filters-d-bars">@foreach (var h in Bars) { <span style="height: @(h)px"></span> }</div> }
+                @if (r.Slider) { <div class="filters-d-track"><span></span><span></span></div> }
+                @if (r.Inputs || !r.Slider)
+                {
+                    <div class="filters-d-inputs"><span>@(numbers.Count > 0 ? numbers.Min().ToString(CultureInfo.InvariantCulture) : "Min")</span><span>@(numbers.Count > 0 ? numbers.Max().ToString(CultureInfo.InvariantCulture) : "Max")</span></div>
+                }
+            }
+            else
+            {
+                var items = k == FilterKind.Buckets ? Buckets(r).Select(b => new KeyValuePair<string, int>(b, -1)).ToList() : Ordered(r);
+                var counts = r.Counts && k != FilterKind.Buckets;
+                // Nothing listed before typing: the field is the panel, unless its search is turned off.
+                var search = k == FilterKind.Values && (r.Search == "on" || (r.Search == Auto && (listed == 0 || (items.Count >= 50 && items.Count > listed))));
+                @if (search) { <span class="filters-d-search">Type to search</span> }
+                @if (k == FilterKind.Buckets && items.Count == 0) { <span class="filters-d-faint">Set the bucket edges to see them</span> }
+                @if (r.Control == FilterControl.Buttons && !r.IsCategories)
+                {
+                    <div class="filters-d-cloud">
+                        @foreach (var (v, i) in items.Take(listed + 2).Select((v, i) => (v, i)))
+                        {
+                            <span class="filters-d-pill @(i == 1 ? "filters-d-on" : "")">@v.Key@if (counts) { <span class="filters-d-count">@v.Value.ToString("N0")</span> }</span>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="filters-d-list">
+                        @foreach (var (v, i) in items.Take(listed).Select((v, i) => (v, i)))
+                        {
+                            <span class="filters-d-item">
+                                @if (r.IsCategories) { @DatasetIcons.ChevronRight(14) }
+                                else { <span class="@(r.Control == FilterControl.Radio ? "filters-d-radio" : "filters-d-box") @(i == 0 ? "filters-d-on" : "")"></span> }
+                                <span class="filters-d-value">@v.Key</span>
+                                @if (counts) { <span class="filters-d-count">@v.Value.ToString("N0")</span> }
+                            </span>
+                        }
+                    </div>
+                    @if (listed > 0 && items.Count > listed) { <span class="filters-d-more">Show more (@((items.Count - listed).ToString("N0")))</span> }
+                    @if (listed == 0) { <span class="filters-d-faint">Values appear as the visitor types</span> }
+                }
+            }
+        </div>
+    };
+
+    /// <summary>A look to pick, drawn tiny.</summary>
+    private static RenderFragment Thumb(string id) => __builder =>
+    {
+        <span class="filters-thumb" aria-hidden="true">
+            @switch (id)
+            {
+                case "Checkboxes" or "Radio" or "Buckets":
+                    @for (var i = 0; i < 3; i++)
+                    {
+                        <span class="filters-thumb-row"><span class="@(id == "Radio" ? "filters-d-radio" : "filters-d-box") @(i == (id == "Buckets" ? 1 : 0) ? "filters-d-on" : "")"></span><span class="filters-thumb-line"></span></span>
+                    }
+                    break;
+                case "Buttons":
+                    <span class="filters-thumb-cloud">@foreach (var (w, i) in new[] { 14, 20, 10, 16, 12 }.Select((w, i) => (w, i))) { <span class="filters-thumb-pill @(i == 1 ? "filters-d-on" : "")" style="width: @(w)px"></span> }</span>
+                    break;
+                case "Range":
+                    <span class="filters-thumb-bars">@foreach (var h in new[] { 3, 6, 9, 7, 4, 2 }) { <span style="height: @(h)px"></span> }</span>
+                    <span class="filters-d-track"><span></span><span></span></span>
+                    break;
+                default:
+                    <span class="filters-thumb-row"><span class="filters-d-switch"><span></span></span><span class="filters-thumb-line"></span></span>
+                    break;
+            }
+        </span>
+    };
+
+    /// <summary>The open field's settings, in groups for its kind: its name and panel, a range's layers,
+    /// a list's length, search and counts, its order and ticking.</summary>
+    private RenderFragment Groups(EditRow r) => @<text>
+        <section class="filters-group">
+            <h4 class="filters-group-title">Name and panel</h4>
+            <InputField Label="Name" @bind-Value="r.Label" placeholder="@r.DefaultLabel" />
+            @if (r.Effective == FilterKind.Buckets)
+            {
+                <InputField Label="Bucket edges" @bind-Value="r.EdgesText" Immediate placeholder="0, 50, 100, 200" />
+            }
+            @if (r.IsCategories)
+            {
+                <SelectField Label="Order" Size="micro" Options="CategorySortOptions" Value="@r.Sort" ValueChanged="@(v => r.Sort = v ?? Auto)" />
+            }
+            <ToggleSwitch Label="Starts folded" @bind-Checked="r.StartCollapsed" />
+        </section>
+        @if (r.Effective == FilterKind.Range)
+        {
+            <section class="filters-group">
+                <h4 class="filters-group-title">Layers, top to bottom</h4>
+                <ToggleSwitch Label="Histogram" Checked="@(r.Slider && r.Histogram)" Disabled="@(!r.Slider)" CheckedChanged="@(v => r.Histogram = v)" />
+                <ToggleSwitch Label="Slider" Checked="@r.Slider" Disabled="@(r.Slider && !r.Inputs)" CheckedChanged="@(v => r.Slider = v)" />
+                <ToggleSwitch Label="Min and Max" Checked="@(r.Inputs || !r.Slider)" Disabled="@(!r.Slider)" CheckedChanged="@(v => r.Inputs = v)" />
+            </section>
+        }
+        @if (r.Effective == FilterKind.Values)
+        {
+            <section class="filters-group">
+                <h4 class="filters-group-title">The list</h4>
+                <div class="filters-labelled">
+                    <InputField Label="Values listed" @bind-Value="r.ShownText" Immediate type="number" min="0" />
+                    <span class="filters-note">The rest behind Show more. 0 lists none until the visitor types.</span>
+                </div>
+                <SelectField Label="Search field" Size="micro" Options="SearchOptions" Value="@r.Search" ValueChanged="@(v => r.Search = v ?? Auto)" />
+                <ToggleSwitch Label="Counts" @bind-Checked="r.Counts" />
+            </section>
+            <section class="filters-group">
+                <h4 class="filters-group-title">Order and ticking</h4>
+                <SelectField Label="Order" Size="micro" Options="SortOptions(r)" Value="@r.Sort" ValueChanged="@(v => r.Sort = v ?? Auto)" />
+                <SelectField Label="Several ticked" Size="micro" Options="MatchOptions(r)" Value="@r.Match" ValueChanged="@(v => r.Match = v ?? Auto)" />
+                <ToggleSwitch Label="Keep values a search no longer has" @bind-Checked="r.Preserve" />
+                <ToggleSwitch Label="Keep the order the values first came in" @bind-Checked="r.KeepOrder" />
+            </section>
+        }
+        @if (r.Effective == FilterKind.Buckets)
+        {
+            <section class="filters-group">
+                <h4 class="filters-group-title">The buckets</h4>
+                <ToggleSwitch Label="Counts" @bind-Checked="r.Counts" />
+            </section>
+        }
+    </text>;
 
     private static string Json(FilterSetup s) => System.Text.Json.JsonSerializer.Serialize(s, FilterSetupStore.JsonOptions);
 
@@ -239,9 +576,10 @@
     private static IEnumerable<SelectField.SelectOption> KindOptions(EditRow r)
     {
         yield return new SelectField.SelectOption($"Auto ({KindName(r.DefaultKind)})", Auto);
-        FilterKind[] kinds = r.FieldType == "Number" ? [FilterKind.Range, FilterKind.Buckets, FilterKind.Values, FilterKind.Buttons]
+        // Buttons is no panel of its own here: a list is drawn as buttons in its settings (28 Nov 2026).
+        FilterKind[] kinds = r.FieldType == "Number" ? [FilterKind.Range, FilterKind.Buckets, FilterKind.Values]
             : r.DefaultKind == FilterKind.Toggle ? [FilterKind.Toggle, FilterKind.Values]
-            : [FilterKind.Values, FilterKind.Buttons];
+            : [FilterKind.Values];
         foreach (var k in kinds) yield return new SelectField.SelectOption(KindName(k), k.ToString());
     }
 }

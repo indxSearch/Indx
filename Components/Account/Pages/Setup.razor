@@ -19,14 +19,14 @@
 <PageTitle>Set up your instance</PageTitle>
 
 <h3 style="margin-bottom: 4px;">Set up your instance</h3>
-<p style="color: var(--lv5); font: var(--text-sm); margin-bottom: 24px;">
+<p style="color: var(--lv5); font: var(--indx-text-sm); margin-bottom: 24px;">
     You're the first user, so this account becomes the <strong>administrator</strong>. Create it below —
     next you'll name your team and instance.
 </p>
 
 @if (!string.IsNullOrEmpty(errorMessage))
 {
-    <div style="padding: 14px 18px; border: 1px solid var(--CSignal); border-radius: var(--radius); background: rgba(255,66,56,0.1); margin: 16px 0; font: var(--text-sm);">
+    <div style="padding: 14px 18px; border: 1px solid var(--CSignal); border-radius: var(--indx-radius); background: rgba(255,66,56,0.1); margin: 16px 0; font: var(--indx-text-sm);">
         @errorMessage
     </div>
 }
@@ -62,7 +62,7 @@
         }
     </div>
 
-    <div style="margin: 24px 0 16px; font: var(--text-sm); color: var(--lv5);">Or create an account with email</div>
+    <div style="margin: 24px 0 16px; font: var(--indx-text-sm); color: var(--lv5);">Or create an account with email</div>
 }
 
 <EditForm Model="Input" method="post" OnValidSubmit="CreateAdmin" FormName="setup-account">
@@ -81,7 +81,7 @@
         <InputField type="password" @bind-Value="Input.ConfirmPassword" autocomplete="new-password" placeholder="Confirm password" id="confirm-password" />
         <ValidationMessage For="() => Input.ConfirmPassword" />
     </div>
-    <p style="font: var(--text-xs); color: var(--lv5); margin-bottom: 20px;">
+    <p style="font: var(--indx-text-xs); color: var(--lv5); margin-bottom: 20px;">
         At least 6 characters, with one uppercase letter, one digit and one non-alphanumeric character.
     </p>
 

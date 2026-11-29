@@ -17,7 +17,7 @@
     width: 100%;
     max-width: 560px;
     max-height: 60vh;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: var(--lv1);
     overflow: hidden;
 }
@@ -44,7 +44,7 @@
     border: none;
     background: transparent;
     color: var(--lv8);
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     outline: none;
 }
 
@@ -61,7 +61,7 @@
 .indx-palette-group {
     padding: 8px 8px 4px;
     color: var(--lv5);
-    font: var(--text-2xs);
+    font: var(--indx-text-2xs);
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
@@ -74,10 +74,10 @@
     height: 32px;
     padding: 0 8px;
     border: none;
-    border-radius: var(--radius);
+    border-radius: var(--indx-radius);
     background: transparent;
     color: var(--lv7);
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
     text-align: left;
     cursor: pointer;
 }
@@ -105,12 +105,12 @@
 .indx-palette-item-hint {
     flex: none;
     color: var(--lv5);
-    font: var(--text-xs);
+    font: var(--indx-text-xs);
 }
 
 .indx-palette-empty {
     margin: 0;
     padding: 16px 8px;
     color: var(--lv5);
-    font: var(--text-sm);
+    font: var(--indx-text-sm);
 }
