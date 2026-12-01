@@ -1,4 +1,5 @@
 ﻿using Asp.Versioning;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using IndxServer.Engine;
 using IndxServer.Monitor;
 using IndxServer.Data;
@@ -653,9 +654,9 @@ internal static class StartupServices
         // ============================================
         builder.Services.AddSwaggerGen(c =>
         {
-            c.SwaggerDoc("v2.0-beta", new OpenApiInfo
+            c.SwaggerDoc("v2.0", new OpenApiInfo
             {
-                Version = "2.0-beta",
+                Version = "2.0",
                 Title = "Indx",
                 Description = "JWT Authenticated HTTP API for Indx Search. "
                           + "This server also exposes a Model Context Protocol endpoint at /mcp "
@@ -663,10 +664,9 @@ internal static class StartupServices
                           + "described here because it is JSON-RPC rather than REST."
             });
 
-            // Include all API descriptions in this doc — there's currently only one
-            // version, and ApiExplorer's per-version grouping would otherwise leave
-            // the doc empty when group names don't exactly match the doc name.
-            c.DocInclusionPredicate((_, _) => true);
+            // Every API description in this one document, but each once: the 2.0-beta version is
+            // still accepted (Deprecated, 1 Dec 2026), and its group repeats every 2.0 operation.
+            c.DocInclusionPredicate((_, api) => !api.IsDeprecated);
 
             var filePath = Path.Combine(AppContext.BaseDirectory, "IndxServer.xml");
             if (File.Exists(filePath))
@@ -722,20 +722,23 @@ internal static class StartupServices
         .ConfigureApiBehaviorOptions(options =>
             options.InvalidModelStateResponseFactory = context => ApiProblems.InvalidModelState(context.ModelState));
 
-        // API versioning: default 2.0-beta. Header/query-based so the existing
-        // /api/... URLs stay unchanged (no breaking change for clients). Clients
-        // that want explicit versioning send `api-version: 2.0-beta` as a header
-        // or query parameter; otherwise the default version applies.
+        // API versioning: default 2.0 (2.0-beta until the 2.0.0 release, 1 Dec 2026, still accepted
+        // and reported as deprecated). Header/query-based so the /api/... URLs stay unchanged.
+        // Clients that want explicit versioning send `api-version: 2.0` as a header or query
+        // parameter; otherwise the default version applies.
         builder.Services.AddApiVersioning(options =>
         {
-            options.DefaultApiVersion = new ApiVersion(2, 0, "beta");
+            options.DefaultApiVersion = new ApiVersion(2, 0);
             options.AssumeDefaultVersionWhenUnspecified = true;
             options.ReportApiVersions = true;
             options.ApiVersionReader = ApiVersionReader.Combine(
                 new HeaderApiVersionReader("api-version"),
                 new QueryStringApiVersionReader("api-version"));
         })
-        .AddMvc()
+        // Every controller answers 2.0, and 2.0-beta, the name through the betas, reported as
+        // deprecated: by convention rather than an attribute, which a derived controller does not
+        // inherit (a dataset route refused 2.0-beta until this was a convention).
+        .AddMvc(options => options.Conventions.Add(new VersionEveryController()))
         .AddApiExplorer(options =>
         {
             options.GroupNameFormat = "'v'VVV";
@@ -827,5 +830,17 @@ internal static class StartupServices
         // Per-IP window on the anonymous auth endpoints (see AuthRateLimiting); applied by
         // UseAuthRateLimiting after routing so the path is known.
         builder.Services.AddAuthRateLimiting(builder.Configuration);
+    }
+}
+
+/// <summary>The API's versions on every controller: 2.0, and 2.0-beta as deprecated (1 Dec 2026).</summary>
+internal sealed class VersionEveryController : Asp.Versioning.Conventions.IControllerConvention
+{
+    public bool Apply(Asp.Versioning.Conventions.IControllerConventionBuilder builder,
+                      Microsoft.AspNetCore.Mvc.ApplicationModels.ControllerModel controller)
+    {
+        builder.HasApiVersion(new ApiVersion(2, 0));
+        builder.HasDeprecatedApiVersion(new ApiVersion(2, 0, "beta"));
+        return true;
     }
 }

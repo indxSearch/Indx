@@ -238,11 +238,21 @@ internal static class StartupPipeline
         // Health endpoint - anonymous, used by App Service health probes.
         app.MapHealthChecks("/health").AllowAnonymous();
 
-        // Swagger UI
+        // Swagger UI. The document was v2.0-beta until the 2.0.0 release (1 Dec 2026): its old
+        // address leads to the new one, for tools and generators that saved it.
+        app.Use(async (context, next) =>
+        {
+            if (context.Request.Path.Equals("/swagger/v2.0-beta/swagger.json", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.Redirect("/swagger/v2.0/swagger.json", permanent: true);
+                return;
+            }
+            await next();
+        });
         app.UseSwagger();
         app.UseSwaggerUI(c =>
         {
-            c.SwaggerEndpoint("/swagger/v2.0-beta/swagger.json", "Indx v2.0-beta");
+            c.SwaggerEndpoint("/swagger/v2.0/swagger.json", "Indx v2.0");
             c.RoutePrefix = "swagger";
 
             // Auto-authenticate with JWT token if user is logged in
@@ -322,9 +332,21 @@ internal static class StartupPipeline
                 app.Services.GetRequiredService<IndxServer.Monitor.TeamNames>().NameOf;
             // A store from before datasets had ids is rewritten once, here rather than inside the
             // first request that opens it: about 4 minutes per 5 million records.
+            // Said in the log before it starts, with the file's size: until 2.0.0 it ran silent, and on a
+            // large store under IIS it looked like a hang (web.config gives the start an hour for it).
+            var schemaLog = app.Services.GetRequiredService<ILogger<Program>>();
+            var schemaManager = new Indx.Storage.SqLiteManager(searchConnectionString);
             var schemaWatch = System.Diagnostics.Stopwatch.StartNew();
-            if (new Indx.Storage.SqLiteManager(searchConnectionString).EnsureCurrentSchema())
+            if (schemaManager.DatabaseExists() && SearchStoreIsBeforeDataSetIds(searchDbPath))
+            {
+                var mb = File.Exists(searchDbPath) ? new FileInfo(searchDbPath).Length / (1024 * 1024) : 0;
+                schemaLog.LogWarning("Converting the search database ({Mb} MB) to dataset ids, once: about 4 minutes per 5 million records. The server answers when it is done.", mb);
+            }
+            if (schemaManager.EnsureCurrentSchema())
+            {
+                schemaLog.LogInformation("Search database converted to dataset ids in {Seconds:F0} s", schemaWatch.Elapsed.TotalSeconds);
                 Console.WriteLine($"✓ Search database migrated to dataset ids in {schemaWatch.Elapsed.TotalSeconds:F0} s");
+            }
             IndxServerInternalApi.StartUpSystem(searchConnectionString,
                 app.Services.GetRequiredService<ILoggerFactory>(), licensePath);
             Console.WriteLine($"✓ Search system initialized at: {searchDbPath}");
@@ -506,5 +528,34 @@ internal static class StartupPipeline
                 }
             });
         });
+    }
+
+    /// <summary>
+    /// Whether the search database is in the shape before 2.0.0 (a DataSet table without an Id
+    /// column), the one IndxSearchLib 6.0.0 converts on opening. Read here, without the library, so the
+    /// log can say a long conversion is starting before it does.
+    /// </summary>
+    private static bool SearchStoreIsBeforeDataSetIds(string? dbPath)
+    {
+        if (string.IsNullOrEmpty(dbPath) || !File.Exists(dbPath)) return false;
+        try
+        {
+            using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPath};Mode=ReadOnly");
+            connection.Open();
+            using var info = connection.CreateCommand();
+            info.CommandText = "PRAGMA table_info(DataSet)";
+            using var reader = info.ExecuteReader();
+            var columns = 0; var hasId = false;
+            while (reader.Read())
+            {
+                columns++;
+                if (string.Equals(reader.GetString(1), "Id", StringComparison.OrdinalIgnoreCase)) hasId = true;
+            }
+            return columns > 0 && !hasId;
+        }
+        catch
+        {
+            return false; // the conversion itself decides; this only words the log
+        }
     }
 }

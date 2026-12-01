@@ -16,7 +16,6 @@ namespace IndxServer.Controllers
     /// console's other exports go through the Blazor connection as one string, which does not
     /// scale to a dataset. A GET that changes nothing needs no antiforgery token.
     /// </summary>
-    [ApiVersion("2.0-beta")]
     [Route("api")]
     [ApiController]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme + "," + "Identity.Application")]

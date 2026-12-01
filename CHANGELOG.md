@@ -4,8 +4,8 @@ All notable changes to the Indx server. The top section is the release notes for
 GitHub release: copy it as-is.
 
 Versions: the server has its own line (2.x). It bundles the Indx core library (`IndxSearchLib`,
-5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0) and serves the HTTP API contract `v2.0-beta`, the name of its
-OpenAPI document (`/swagger/v2.0-beta/swagger.json`). A server patch can pick up a newer core
+5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0) and serves the HTTP API contract `v2.0`, the name of its
+OpenAPI document (`/swagger/v2.0/swagger.json`; `v2.0-beta` through the betas). A server patch can pick up a newer core
 without changing the HTTP contract.
 
 ## [Unreleased]
@@ -31,13 +31,18 @@ but back up the data folder first: the store is converted once on the first star
 
 ### Changed
 
+- **The API is version 2.0.** The OpenAPI document is at `/swagger/v2.0/swagger.json`, and its old
+  address, `/swagger/v2.0-beta/swagger.json`, leads there. A client that sends `api-version: 2.0-beta`
+  is still answered, with an `api-deprecated-versions` header; no client needs to change.
 - **A sort orders by its field.** A sort picked in the Search preview, or asked for in words in Search
   or ask ("the largest"), puts the list in that field's order: boost rules no longer decide first, and
   bury rules still keep their records at the bottom.
 - **Renaming a dataset and moving it to another team take a moment, whatever its size.** The records
   are stored by the dataset's id, not its name, and a new dataset with a deleted one's name starts
   empty. The data store is converted once, on the first start of 2.0.0: about four minutes per five
-  million records, and an earlier version cannot open the store afterwards.
+  million records, and an earlier version cannot open the store afterwards. The log says when the
+  conversion starts and when it is done, and under IIS or on Azure App Service the server may take
+  up to an hour to start, so a large store is not stopped part way.
 - **Large datasets delete in batches, with progress**, so other work on the server is not held up. A
   delete stopped part way is finished on the next start.
 - **A delete, a move or a download outlives the page.** Any page shows one that is running, and a
