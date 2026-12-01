@@ -189,7 +189,13 @@ namespace IndxServer.Services
             var owner = team.Id.ToString();
             var names = GetDatasetNames(team.Id);
             // Off the caller's thread: disposing a loaded engine can take seconds.
-            var deleted = await Task.Run(() => names.Count(name => engines.DeleteDataSet(name, owner)));
+            // One already being deleted or moved (DatasetOperation) is refused here; it stays in the
+            // list below until that is done, and the team is kept, saying which.
+            var deleted = await Task.Run(() => names.Count(name =>
+            {
+                try { return engines.DeleteDataSet(name, owner); }
+                catch (InvalidOperationException) { return false; }
+            }));
             var left = GetDatasetNames(team.Id);
             if (left.Count > 0)
                 throw new TeamException($"Could not delete {left.Count} dataset(s) of the team ({string.Join(", ", left)}); the team was kept.");

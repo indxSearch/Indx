@@ -12,15 +12,22 @@
 @inherits DatasetTabBase
 @inject FilterSetupStore Store
 @inject DatasetMetadataStore Metadata
+@inject IndxServer.Services.Observr.AgentPanelState Agent
+@inject IServiceProvider Services
 
 @if (!Active) { return; }
 
 <div class="filters-tab">
-    <p class="indx-section-help">
-        The filter panels a search page shows, in this order, with these names, each drawn as set here.
-        Any page reads them, with intrface's AutoFilters or with panels of its own. Nothing here is required: a field you leave
-        alone gets what Indx chooses by itself, and a new field shows up at the end.
-    </p>
+    <div class="filters-top">
+        <p class="indx-section-help">
+            The filter panels a search page shows, in this order, with these names, each drawn as set here.
+            Any page reads them, with intrface's AutoFilters or with panels of its own. Nothing here is required: a field you leave
+            alone gets what Indx chooses by itself, and a new field shows up at the end.
+        </p>
+        @* Observr reads how often visitors filter by each panel and proposes an order, what to hide or
+           show, and clearer names (30 Nov 2026). It reads the saved setup, so not while this one has changes. *@
+        <ObservrPageAction Label="Review my filter panels" OnClick="ReviewInAgent" Disabled="@IsDirty" />
+    </div>
 
     @if (_rows == null)
     {
@@ -49,6 +56,11 @@
                             @if (context.LeftOut != null && !context.Shown) { <span class="filters-count">(@context.LeftOut)</span> }
                             else if (context.ValueCount is { } n) { <span class="filters-count">(@n.ToString("N0"))</span> }
                             @if (context.IsNew) { <Chip Size="micro">New</Chip> }
+                            @* Arrives when it applies (30 Nov 2026), by the owner's choice or Indx's own. *@
+                            @if (!context.IsCategories && Applies(context))
+                            {
+                                <Tooltip Content="@ConditionalNote(context)"><span tabindex="0"><Chip Size="micro">Conditional</Chip></span></Tooltip>
+                            }
                         </span>
                     </div>
                     <div class="filters-panel" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
@@ -161,6 +173,11 @@
         public bool KeepOrder { get; set; }
         public string Match { get; set; } = Auto;
         public bool IsList { get; init; }
+        // Whether the panel is always there or arrives when it applies, and how (30 Nov 2026).
+        public string When { get; set; } = Auto;
+        public bool Unfold { get; set; }
+        public int AppliesFrom { get; set; } = DefaultAppliesFrom;
+        public int JumpFrom { get; set; } = DefaultJumpFrom;
         public bool StartCollapsed { get; set; }
         /// <summary>Its values over the dataset with their counts, as the engine's facets give them:
         /// what its drawing lists. A category menu's are its top level's.</summary>
@@ -214,6 +231,9 @@
                 Search = r.Display?.Search switch { true => "on", false => "off", null => Auto }, Counts = r.Display?.Counts ?? true,
                 Sort = r.Display?.Sort?.ToString() ?? Auto, KeepOrder = r.Display?.KeepOrder ?? false,
                 Match = r.Display?.Match?.ToString() ?? Auto, IsList = r.IsList,
+                When = r.Display?.When?.ToString() ?? Auto, Unfold = r.Display?.Arrive == FilterArrive.Unfold,
+                AppliesFrom = r.Display?.AppliesFrom ?? DefaultAppliesFrom,
+                JumpFrom = r.Display?.JumpFrom ?? DefaultJumpFrom,
                 Values = facets?.GetValueOrDefault(r.IsCategories ? r.Levels![0] : r.Field) ?? [],
                 StartCollapsed = r.StartCollapsed,
             }).ToList();
@@ -282,6 +302,15 @@
             FilterKind.Hierarchy => new FilterDisplay { Sort = r.Sort == nameof(FilterSort.Alphabetical) ? FilterSort.Alphabetical : null },
             _ => null,
         };
+        // Any panel but the category menu may arrive when it applies.
+        if (r.Effective != FilterKind.Hierarchy && !r.IsCategories)
+            d = (d ?? new FilterDisplay()) with
+            {
+                When = Enum.TryParse<FilterWhen>(r.When, out var when) ? when : null,
+                Arrive = r.Unfold ? FilterArrive.Unfold : null,
+                AppliesFrom = r.AppliesFrom != DefaultAppliesFrom ? r.AppliesFrom : null,
+                JumpFrom = r.JumpFrom != DefaultJumpFrom ? r.JumpFrom : null,
+            };
         return d is { IsEmpty: false } ? d : null;
     }
 
@@ -301,6 +330,38 @@
         new("By value, smallest first", nameof(FilterSort.Numeric)),
     ];
 
+    /// <summary>What Auto gives a panel: it arrives when it applies if few records of the dataset have
+    /// its field (under 30%, as a page decides), else it is always there.</summary>
+    private bool AppliesByItself(EditRow r)
+    {
+        var records = Ctx.Status?.DocumentCount ?? 0;
+        var counts = r.Values.Where(v => v.Key is not ("" or "null") && v.Value > 0).Select(v => (long)v.Value).ToList();
+        if (records <= 0 || counts.Count == 0 || r.IsCategories) return false;
+        var withValue = r.IsList ? counts.Max() : counts.Sum();
+        return (double)withValue / records < 0.3;
+    }
+
+    private const int DefaultAppliesFrom = 30;
+    private const int DefaultJumpFrom = 3;
+
+    /// <summary>What the Conditional chip says on hover: when the panel comes, and whose choice it is.</summary>
+    private string ConditionalNote(EditRow r)
+    {
+        var share = $"Shows when {r.AppliesFrom}% of the results have it";
+        var jump = r.JumpFrom > 0 ? $", or it is {r.JumpFrom} times as common as usual" : "";
+        var whose = r.When == Auto ? " Indx chose this: few records have the field." : "";
+        return $"{share}{jump}.{whose}";
+    }
+
+    private bool Applies(EditRow r) => r.When == nameof(FilterWhen.Applies) || (r.When == Auto && AppliesByItself(r));
+
+    /// <summary>Always show: on, it is always there; off, it arrives when it applies. Set by hand, the
+    /// choice is the owner's; left alone, Indx's.</summary>
+    private void SetAlwaysShow(EditRow r, bool on) => r.When = on ? nameof(FilterWhen.Always) : nameof(FilterWhen.Applies);
+
+    private static readonly IReadOnlyList<SegmentedControl.Item> ArriveItems =
+        [new("unfold", "Show folded, unfold"), new("appear", "Hide, appear at the bottom")];
+
     private static readonly IEnumerable<SelectField.SelectOption> CategorySortOptions =
         [new("Most records first", Auto), new("A to Z", nameof(FilterSort.Alphabetical))];
 
@@ -313,6 +374,21 @@
 
     private static readonly IEnumerable<SelectField.SelectOption> SearchOptions =
         [new("Auto (a long list)", Auto), new("Always", "on"), new("Never", "off")];
+
+    // ── Observr (30 Nov 2026) ──────────────────────────────────────────────────────────────────────
+    /// <summary>The review runs in the Agent panel as a turn; a Yes there changes the saved setup.</summary>
+    private void ReviewInAgent() => Agent.Run(new IndxServer.Services.Observr.AgentAction("Review my filter panels",
+        ct => Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+            .GetRequiredService<IndxServer.Services.Observr.ObservrClient>(Services).AskFilterPanelsAsync(Ctx.TeamId, Ctx.Name, ct)));
+
+    /// <summary>A filter panels change Observr carried out, or undid: the rows are read again, unless
+    /// the working copy holds edits, which stay.</summary>
+    protected override void OnObservrApplied(IReadOnlySet<string> kinds)
+    {
+        if (!kinds.Contains(IndxServer.Services.Observr.ObservrProposal.FilterPanelsKind) || IsDirty) return;
+        _rows = null;
+        _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    }
 
     // ── The open field (variant F, 29 Nov 2026) ──────────────────────────────────────────────────
     private string? _openField;
@@ -477,6 +553,38 @@
             }
             <ToggleSwitch Label="Starts folded" @bind-Checked="r.StartCollapsed" />
         </section>
+        @if (!r.IsCategories)
+        {
+            @* Always there, or arriving when a good share of the results have the field (30 Nov 2026). *@
+            <section class="filters-group">
+                <h4 class="filters-group-title">Visibility</h4>
+                <ToggleSwitch Label="Always show" Checked="@(!Applies(r))" CheckedChanged="@(on => SetAlwaysShow(r, on))" />
+                @if (r.When == Auto)
+                {
+                    <span class="filters-note">@(AppliesByItself(r) ? "Off by itself: few records have this field." : "On by itself: most records have this field.")</span>
+                }
+                @if (Applies(r))
+                {
+                    <SegmentedControl Size="micro" AriaLabel="@($"{r.Name}: until it applies")" Value="@(r.Unfold ? "unfold" : "appear")"
+                                      ValueChanged="@(v => r.Unfold = v == "unfold")" Items="ArriveItems" />
+                    <div class="filters-labelled filters-applies">
+                        <span class="filters-setting-label">When this % of the results have it</span>
+                        @* Steps of 5 on the slider, any whole percentage from 1 to 100 typed beside it. *@
+                        <SliderField Min="5" Max="90" Step="5" FieldMin="1" FieldMax="100" FieldStep="1" Format="0"
+                                     AriaLabel="@($"{r.Name}: arrives when this percentage of the results have it")"
+                                     Value="@r.AppliesFrom" ValueChanged="@(v => r.AppliesFrom = (int)Math.Round(Math.Clamp(v, 1, 100)))" />
+                    </div>
+                    <div class="filters-labelled filters-applies">
+                        @* Or the jump: a sparse field the search narrowed into (cleat mount after shoes). *@
+                        <span class="filters-setting-label">Or when it is this many times as common as in the whole dataset</span>
+                        <SliderField Min="0" Max="10" Step="1" FieldMin="0" FieldMax="100" FieldStep="1" Format="0"
+                                     AriaLabel="@($"{r.Name}: arrives when its field is this many times as common in the results")"
+                                     Value="@r.JumpFrom" ValueChanged="@(v => r.JumpFrom = (int)Math.Round(Math.Clamp(v, 0, 100)))" />
+                        <span class="filters-note">In at least 5% and 10 of the results; 0 turns it off. It stays once it has come.</span>
+                    </div>
+                }
+            </section>
+        }
         @if (r.Effective == FilterKind.Range)
         {
             <section class="filters-group">

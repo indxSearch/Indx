@@ -134,16 +134,25 @@ namespace IndxServer.Controllers
 
         /// <summary>
         /// DeleteDataSet, will delete the entire dataSet including all contained Documents.
-        /// Requires team Admin.
+        /// Requires team Admin. 409 datasetBusy while the dataset is already being deleted or
+        /// moved to another team.
         /// </summary>
         [HttpDelete(DataSetRoute)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public IActionResult DeleteDataSet(string teamName, string dataSetName)
         {
             var ctx = ResolveTeam(teamName, out var error, admin: true);
             if (ctx == null) return error!;
-            if (!IndxServerInternalApi.Manager.DeleteDataSet(dataSetName, ctx.OwnerKey))
-                return ApiProblems.DatasetNotFound(dataSetName);
+            try
+            {
+                if (!IndxServerInternalApi.Manager.DeleteDataSet(dataSetName, ctx.OwnerKey))
+                    return ApiProblems.DatasetNotFound(dataSetName);
+            }
+            catch (InvalidOperationException busy)
+            {
+                return ApiProblems.DatasetBusy(busy.Message);
+            }
             return NoContent();
         }
 

@@ -30,6 +30,9 @@
         <Surface Transparent>
             <CascadingValue Value="Ctx" IsFixed>
 
+                @* ── A delete or transfer running on the dataset, from anywhere: it outlives the page. ── *@
+                <DatasetOperationBanner Ctx="Ctx" />
+
                 @* ── Alerts — only rendered when the engine reports one. ── *@
                 <DatasetAlerts Ctx="Ctx" />
 

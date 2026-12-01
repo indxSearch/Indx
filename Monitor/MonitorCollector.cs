@@ -40,8 +40,10 @@ namespace IndxServer.Monitor
         // The on-disk row count, asked for as rarely as it can be.
         //
         // It is SELECT COUNT(*) per dataset, and measured on this repo's own data it is 150-185 ms
-        // EACH, near enough regardless of size: idx_UserJson covers UserName alone, so counting
-        // one dataset scans every row its team owns. Twelve datasets is about 1.8 seconds of
+        // EACH, near enough regardless of size: idx_UserJson covered UserName alone, so counting
+        // one dataset scanned every row its team owned. (The records have been keyed by their
+        // dataset's id since Dec 2026, so a count walks the dataset's own rows only; the rule
+        // below stays, since a count of millions of rows is still not free.) Twelve datasets is about 1.8 seconds of
         // SQLite per pass, which a collector running once a second could never have kept up with.
         //
         // So it is asked for only when the answer can have changed: the first time a dataset is

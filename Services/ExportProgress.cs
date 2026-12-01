@@ -10,18 +10,32 @@ namespace IndxServer.Services
     /// written the database is still sorting the dataset by key, which on a large dataset is most
     /// of the wait (Oct 2026), so the page says "Preparing" then. Entries hold two numbers and
     /// expire, so an abandoned download leaves nothing behind.
+    /// An entry also says whose download of which dataset it is (30 Nov 2026): the browser goes on
+    /// downloading when the page is left, and the page opened again finds the download still
+    /// running and shows it, where it used to show nothing, as if leaving had stopped it.
     /// </summary>
     public sealed class ExportProgress
     {
-        public sealed record Entry(long Written, bool Done, bool Failed, DateTimeOffset Touched);
+        public sealed record Entry(long Written, bool Done, bool Failed, DateTimeOffset Touched,
+            string? TeamId = null, string? DataSet = null, string? UserId = null);
 
         private static readonly TimeSpan Expiry = TimeSpan.FromMinutes(30);
         private readonly ConcurrentDictionary<Guid, Entry> _entries = new();
 
-        public void Started(Guid token)
+        public void Started(Guid token, string? teamId = null, string? dataSet = null, string? userId = null)
         {
             Sweep();
-            _entries[token] = new Entry(0, false, false, DateTimeOffset.UtcNow);
+            _entries[token] = new Entry(0, false, false, DateTimeOffset.UtcNow, teamId, dataSet, userId);
+        }
+
+        /// <summary>This user's download of this dataset that is still running, with its token, or
+        /// null: for the page opened again while the browser downloads.</summary>
+        public (Guid Token, Entry Entry)? FindRunning(string teamId, string dataSet, string userId)
+        {
+            foreach (var (token, e) in _entries)
+                if (!e.Done && e.TeamId == teamId && e.DataSet == dataSet && e.UserId == userId)
+                    return (token, e);
+            return null;
         }
 
         public void Wrote(Guid token, long written) =>

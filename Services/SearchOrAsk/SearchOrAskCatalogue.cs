@@ -158,6 +158,9 @@ namespace IndxServer.Services.SearchOrAsk
                 // An order asked for ("the largest") puts those first: what is read first is what leads.
                 SortBy = sort?.Field ?? string.Empty,
                 SortAscending = sort is { Descending: false },
+                // The order the visitor asked for, as intrface sends a picked sort: the boost rules
+                // left out, which would lead before the field; the bury rules kept.
+                Ranking = sort != null ? new RankingProxy { BoostRules = false } : null,
             }, dataSetName, teamId);
             return (used, null, result);
         }

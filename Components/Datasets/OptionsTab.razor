@@ -299,7 +299,7 @@
     {
         <h3 class="indx-section-heading indx-section-heading--first">Transfer to another team</h3>
         <p class="indx-section-help">Move this dataset to another team you administer. The current team loses access.</p>
-        <Button Variant="secondary" Size="micro" @onclick="OpenTransfer">Transfer…</Button>
+        <Button Variant="secondary" Size="micro" Disabled="@Ctx.IsBeingMovedOrDeleted" @onclick="OpenTransfer">Transfer…</Button>
 
         <ConfirmModal @bind-Open="_transferOpen" Title="@($"Transfer {Ctx.Name}")" Consequences="TransferConsequences"
                       CanConfirm="@(!string.IsNullOrEmpty(_transferTargetTeamId))" ConfirmLabel="Transfer dataset" OnConfirm="TransferAsync">
@@ -318,7 +318,7 @@
     else
     {
         <div class="opt-row">
-            <Button Variant="secondary" Size="micro" IconLeft="DatasetIcons.Tag" @onclick="OpenRename">Rename dataset</Button>
+            <Button Variant="secondary" Size="micro" IconLeft="DatasetIcons.Tag" Disabled="@Ctx.IsBeingMovedOrDeleted" @onclick="OpenRename">Rename dataset</Button>
             @if (Ctx.IsAdmin && Stats.Enabled && Stats.Store != null)
             {
                 @* Here rather than on the Statistics tab: it cannot be undone, and it sits with the

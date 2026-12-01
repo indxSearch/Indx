@@ -61,7 +61,7 @@ namespace IndxServer.Controllers
             // The headers go now: the browser shows the download as started at once, rather than
             // nothing at all while the database sorts a large dataset before its first record.
             await Response.StartAsync(HttpContext.RequestAborted);
-            if (progressToken is { } token) progress.Started(token);
+            if (progressToken is { } token) progress.Started(token, ctx.OwnerKey, dataSetName, userId);
             var failed = true;
             try
             {

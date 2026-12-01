@@ -156,6 +156,8 @@ namespace IndxServer.Services
                     return "ranking.fieldWeights and ranking.fieldBoosts are a search's own: a field's weight is set in the field configuration.";
                 if (r.Boosts != null || r.Buries != null)
                     return "ranking.boosts and ranking.buries are a search's own: a dataset has its boost and bury rules.";
+                if (r.BoostRules != null || r.BuryRules != null)
+                    return "ranking.boostRules and ranking.buryRules are a search's own: a dataset turns a rule off on its Ranking rules page.";
                 if (r.Share is < 0 or > 1)
                     return "ranking.share must be between 0 and 1.";
                 if (r.TypingShift is < 0 or > 1)

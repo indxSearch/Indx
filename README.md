@@ -377,7 +377,7 @@ Paired with the [Indx agent skill](https://github.com/indxSearch/skill-indx-sear
    A key never exceeds your role in the team, and cannot be changed after it is created. Outside its
    team or datasets it gets `404`; above its level, `403 insufficientKeyScope`.
 
-   **Anything that runs in a browser, [`@indxsearch/intrface`](https://github.com/indxSearch/indx-react)
+   **Anything that runs in a browser, [`@indxsearch/intrface`](https://github.com/indxSearch/intrface)
    included, ships its key to every visitor. Use a Search only key limited to the datasets that page searches.**
    Keys created before access levels existed show as **Unscoped** and reach every team you belong
    to: replace them and revoke the old ones.
@@ -742,5 +742,5 @@ The test suite lives in the full IndxSolutions repository and is not part of thi
 - [`@indxsearch/indx-types`](https://www.npmjs.com/package/@indxsearch/indx-types): TypeScript types for every request, response and error code
 - [Indx Search skill](https://github.com/indxSearch/skill-indx-search): teaches AI coding agents this API, with the v5 to v6 migration guide
 - [`IndxSearchLib`](https://www.nuget.org/packages/IndxSearchLib): the embedded C# search engine this server is built on
-- [Documentation](https://docs.indx.co) for Indx 6; Indx 5 is at [v5.docs.indx.co](https://v5.docs.indx.co)
+- [Documentation](https://v6.docs.indx.co)
 - [Changelog](CHANGELOG.md) and [release notes](docs/release-notes/)

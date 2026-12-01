@@ -1,0 +1,4 @@
+.dob { margin-bottom: 12px; }
+.dob-body { display: flex; flex-direction: column; gap: 8px; }
+.dob-line { font: var(--indx-text-sm); color: var(--lv7); }
+.dob-wait { display: inline-flex; align-items: center; gap: 8px; font: var(--indx-text-xs); color: var(--lv5); }

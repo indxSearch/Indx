@@ -495,7 +495,14 @@ else
     {
         _message = null; _errorMessage = null;
         // Engine disposal can take seconds; off the circuit, or the spinner cannot paint.
-        var deleted = await Task.Run(() => IndxServerInternalApi.Manager.DeleteDataSet(dataSetName, teamId));
+        bool deleted;
+        try { deleted = await Task.Run(() => IndxServerInternalApi.Manager.DeleteDataSet(dataSetName, teamId)); }
+        catch (InvalidOperationException busy)
+        {
+            // Already being deleted or moved (DatasetOperation): say so, rather than "may have been removed".
+            _errorMessage = busy.Message;
+            return;
+        }
         if (deleted)
         {
             Logger.LogInformation("Admin deleted dataset {DataSetName} of team {Team}", dataSetName,

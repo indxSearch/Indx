@@ -52,7 +52,7 @@ namespace IndxServer.Services
             using (var conn = Open())
             using (var cmd = conn.CreateCommand())
             {
-                cmd.CommandText = "SELECT RawText FROM JsonData WHERE Name = $d AND UserName = $t ORDER BY Id";
+                cmd.CommandText = "SELECT RawText FROM JsonData WHERE DataSetId = (SELECT Id FROM DataSet WHERE Name = $d AND UserName = $t) ORDER BY Id";
                 cmd.Parameters.AddWithValue("$d", dataSetName);
                 cmd.Parameters.AddWithValue("$t", teamId);
                 using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -83,7 +83,7 @@ namespace IndxServer.Services
             if (string.IsNullOrEmpty(DbPath) || !File.Exists(DbPath)) return [];
             using var conn = Open();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT Id FROM JsonData WHERE Name = $d AND UserName = $t ORDER BY Id LIMIT $n";
+            cmd.CommandText = "SELECT Id FROM JsonData WHERE DataSetId = (SELECT Id FROM DataSet WHERE Name = $d AND UserName = $t) ORDER BY Id LIMIT $n";
             cmd.Parameters.AddWithValue("$d", dataSetName);
             cmd.Parameters.AddWithValue("$t", teamId);
             cmd.Parameters.AddWithValue("$n", count);

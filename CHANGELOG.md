@@ -4,11 +4,48 @@ All notable changes to the Indx server. The top section is the release notes for
 GitHub release: copy it as-is.
 
 Versions: the server has its own line (2.x). It bundles the Indx core library (`IndxSearchLib`,
-5.x up to beta.3, 6.x from beta.4) and serves the HTTP API contract `v2.0-beta`, the name of its
+5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0) and serves the HTTP API contract `v2.0-beta`, the name of its
 OpenAPI document (`/swagger/v2.0-beta/swagger.json`). A server patch can pick up a newer core
 without changing the HTTP contract.
 
 ## [Unreleased]
+
+## [2.0.0] - 2026-12-01
+
+Indx 2.0, on IndxSearchLib 6.0.0. Filter panels that appear when they apply, an exact search mode,
+and large datasets that rename, move and delete in seconds. Upgrading from beta 10 needs no change,
+but back up the data folder first: the store is converted once on the first start (see below).
+
+### Added
+
+- **Filter panels that appear when they apply.** Set a panel to show always, or to arrive once enough
+  of the results have its field, or once the field is far more common in the results than in the whole
+  dataset. Choose the share with a slider, and whether it arrives folded or unfolds in place. Such a
+  panel is marked Conditional in Filter panels, with its rule on hover.
+- **Observr reviews your filter panels.** It proposes their order, by how visitors use them, and
+  clearer names. Which panels are shown stays your choice.
+- **Exact search.** A search's `mode` can be `Exact`: every word as it is written, the word being typed
+  also by its start, with no typos, synonyms or fallback.
+- **A search can leave the stored rules out.** `ranking.boostRules` and `ranking.buryRules` set to
+  `false` skip the dataset's boost or bury rules for that search; its own boosts and buries still apply.
+
+### Changed
+
+- **A sort orders by its field.** A sort picked in the Search preview, or asked for in words in Search
+  or ask ("the largest"), puts the list in that field's order: boost rules no longer decide first, and
+  bury rules still keep their records at the bottom.
+- **Renaming a dataset and moving it to another team take a moment, whatever its size.** The records
+  are stored by the dataset's id, not its name, and a new dataset with a deleted one's name starts
+  empty. The data store is converted once, on the first start of 2.0.0: about four minutes per five
+  million records, and an earlier version cannot open the store afterwards.
+- **Large datasets delete in batches, with progress**, so other work on the server is not held up. A
+  delete stopped part way is finished on the next start.
+- **A delete, a move or a download outlives the page.** Any page shows one that is running, and a
+  download picks up again.
+
+### Fixed
+
+- The category tree fills the window without scrolling the page.
 
 ## [2.0.0-beta.10] - 2026-11-29
 

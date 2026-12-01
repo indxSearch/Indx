@@ -160,6 +160,10 @@ namespace IndxServer.Services
         public static ObjectResult OperationFailed(string detail) =>
             Problem(StatusCodes.Status400BadRequest, "operationFailed", "Operation failed", detail);
 
+        /// <summary>A delete or transfer of the dataset is running (DatasetOperation).</summary>
+        public static ObjectResult DatasetBusy(string detail) =>
+            Problem(StatusCodes.Status409Conflict, "datasetBusy", "Dataset is busy", detail);
+
         public static ObjectResult ShadowBusy(string detail) =>
             Problem(StatusCodes.Status409Conflict, "shadowBusy", "Dataset is busy", detail);
 

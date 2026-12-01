@@ -158,6 +158,19 @@ namespace IndxServer.Services.Observr
     public sealed record ObservrFuzzyBrief(string Query, long Searches, string? Chosen);
     /// <summary>What a synonym list could be built from: the queries that found nothing with their near
     /// matches, the fuzzy finds with what was chosen, and the entries the list already has.</summary>
+    /// <summary>One filter panel as "Review my filter panels" sends it (30 Nov 2026): the field, its
+    /// name and panel as a page shows it, whether it is shown, how many values it has, why Indx leaves
+    /// it out by itself (null when it does not), whether it is new, and how often visitors filtered
+    /// by it in the period. A category menu's use is its levels' together.</summary>
+    public sealed record ObservrFilterRowBrief(string Field, string Name, string Panel, bool Shown, int? Values, string? LeftOut,
+        bool IsNew, long Uses);
+
+    /// <summary>"Review my filter panels" on the Filter panels tab: the panels in the order a page shows
+    /// them, each with its use, and the searches of the period for scale. <see cref="Fields"/> are
+    /// the names a proposal may use.</summary>
+    public sealed record ObservrFilterPanelsAsk(string Kind, string Team, string Dataset, string Site, List<string> Fields,
+        List<ObservrFilterRowBrief> Rows, long Searches, int Days);
+
     public sealed record ObservrSynonymsAsk(string Kind, string Team, string Dataset, string Site, List<string> Fields,
         List<string[]> Existing, List<ObservrZeroHitBrief> ZeroHits, List<ObservrFuzzyBrief> Fuzzy);
 
@@ -211,6 +224,29 @@ namespace IndxServer.Services.Observr
         }
     }
 
+    /// <summary>A change to the filter panels Observr proposed (30 Nov 2026): the fields to put first, in
+    /// this order (the rest after, as they were), and new names by field. Carried out on the saved
+    /// setup, as the tab's Save does. Which panels are shown is the owner's alone: <see cref="Hide"/> and
+    /// <see cref="Show"/> are read, from a proposal Observr made before that was decided, and never
+    /// carried out.</summary>
+    public sealed record ObservrFilterPanelsChange(List<string>? Order = null, List<string>? Hide = null, List<string>? Show = null,
+        Dictionary<string, string>? Names = null)
+    {
+        [JsonIgnore]
+        public bool IsEmpty => Order is not { Count: > 0 } && Names is not { Count: > 0 };
+
+        /// <summary>The change in a few words each: "first: Genres, Decade", "hide: Budget", "name vote_count_tier Votes".</summary>
+        [JsonIgnore]
+        public IEnumerable<string> Parts
+        {
+            get
+            {
+                if (Order is { Count: > 0 }) yield return "first " + string.Join(", ", Order);
+                foreach (var (fieldName, name) in Names ?? []) yield return $"name {fieldName} {name}";
+            }
+        }
+    }
+
     /// <summary>A support ticket Observr drafted for the owner to send to Indx: support, feature or
     /// feedback, a subject and the text. Sent by the Yes, through the console's support client.</summary>
     public sealed record ObservrTicketDraft(string Kind, string Subject, string Body);
@@ -221,14 +257,14 @@ namespace IndxServer.Services.Observr
     /// ticket to send to Indx (<see cref="Ticket"/>).</summary>
     public sealed record ObservrProposal(string Kind, string[] Terms, string Direction, string Reason, ObservrFieldChange? Field = null,
         ObservrSearchOrAskChange? SearchOrAsk = null, ObservrQueryParametersChange? QueryParameters = null, ObservrTicketDraft? Ticket = null,
-        ObservrProfileChange? Profile = null)
+        ObservrProfileChange? Profile = null, ObservrFilterPanelsChange? FilterPanels = null)
     {
         /// <summary>What this server can carry out, sent to Observr as <see cref="AcceptsHeader"/> on
         /// every request: the kinds, and as <c>kind.part</c> each part added to a kind after it first
         /// shipped. Observr is deployed ahead of every installed server and narrows what it proposes
         /// to this list. A part added here must be applied in the same change, or Observr sends it
         /// and a yes leaves it out.</summary>
-        public static readonly string[] Accepted = [Synonym, FieldKind, SearchOrAskKind, QueryParametersKind, FieldProfilePart, ProfileKind];
+        public static readonly string[] Accepted = [Synonym, FieldKind, SearchOrAskKind, QueryParametersKind, FieldProfilePart, ProfileKind, FilterPanelsKind];
 
         /// <summary>A field change that gives the field one of the dataset's profiles (Nov 2026).</summary>
         public const string FieldProfilePart = "field.profile";
@@ -252,6 +288,7 @@ namespace IndxServer.Services.Observr
             QueryParametersKind => QueryParameters?.Parts.Any() == true,
             SupportTicketKind => Ticket is { Subject.Length: > 0, Body.Length: > 0 },
             ProfileKind => Profile != null && (!Profile.IsNew || !string.IsNullOrWhiteSpace(Profile.Name)),
+            FilterPanelsKind => FilterPanels is { IsEmpty: false },
             _ => false,
         };
 
@@ -305,6 +342,8 @@ namespace IndxServer.Services.Observr
                         var after = values.Length > 0 && given.Length > 0 ? $"{values}, {given}" : values + given;
                         return (c.IsNew ? "Create the profile" : "Change the profile", [shown], after);
                     }
+                    case FilterPanelsKind when FilterPanels != null:
+                        return ("Change the filter panels:", FilterPanels.Parts.ToList(), "");
                     default:
                         return (Label, [], "");
                 }
@@ -329,6 +368,8 @@ namespace IndxServer.Services.Observr
         public const string SupportTicketKind = "supportTicket";
         /// <summary>A field profile made or changed on the owner's request in a chat (Nov 2026).</summary>
         public const string ProfileKind = "profile";
+        /// <summary>The filter panels' order, which are shown, and their names (30 Nov 2026).</summary>
+        public const string FilterPanelsKind = "filterPanels";
 
         /// <summary>What the proposal is, as a label, for a panel that is not a synonym's or a field's.</summary>
         [JsonIgnore]
@@ -340,6 +381,7 @@ namespace IndxServer.Services.Observr
             QueryParametersKind => "Query parameters",
             SupportTicketKind => "Send to Indx",
             ProfileKind => "Profile",
+            FilterPanelsKind => "Filter panels",
             _ => Kind,
         };
 
@@ -352,6 +394,7 @@ namespace IndxServer.Services.Observr
             QueryParametersKind when QueryParameters != null => QueryParameters.Parts,
             SupportTicketKind when Ticket != null => [Ticket.Subject],
             ProfileKind when Profile != null => [(Profile.Name ?? Profile.Id) + ": " + string.Join(", ", Profile.Parts)],
+            FilterPanelsKind when FilterPanels != null => FilterPanels.Parts,
             _ => [],
         };
     }
@@ -376,6 +419,10 @@ namespace IndxServer.Services.Observr
         /// changed (null when it had none): an undo puts the whole of it back.</summary>
         public bool HasProfileStore { get; set; }
         public string? ProfileStoreBefore { get; set; }
+        /// <summary>The filter setup as it was before a filter panels change (null when the dataset had
+        /// none, its filters by the rules): an undo puts it back whole.</summary>
+        public bool HasFilterSetup { get; set; }
+        public string? FilterSetupBefore { get; set; }
         /// <summary>An undo kept before 9 Nov 2026: each field's roles as one searchable flag.</summary>
         public List<ObservrFieldChange> FieldsBefore { get; set; } = [];
     }
@@ -515,7 +562,7 @@ namespace IndxServer.Services.Observr
         ObservrFindingStore findings, ObservrSummaryBuilder summaries, SearchOrAsk.SearchOrAskStore searchOrAsk,
         SearchOrAsk.SearchOrAskService searchOrAskService, QueryParameterStore queryParameters, ILogger<ObservrClient> logger,
         Support.SupportOptions supportOptions, Support.SupportClient support, Support.SupportState supportState, DataCheckStore dataChecks,
-        FieldProfileStore profiles)
+        FieldProfileStore profiles, FilterSetupStore filterSetups)
     {
         /// <summary>The match of a search the server runs on a finished text (a recorded query, a
         /// word, a synonym's expansion): no word is being typed, so none is met as the start of a
@@ -530,6 +577,9 @@ namespace IndxServer.Services.Observr
         public const string SynonymsKind = "synonyms";
         public const string ChangeKind = "changeEffect";
         public const string SetupKind = "searchOrAskSetup";
+        public const string FilterPanelsAskKind = "filterPanels";
+        /// <summary>The days of filter use a filter panels review reads.</summary>
+        private const int FilterPanelsDays = 90;
         private const int SetupNames = 12;
         private const int ChangeDays = 7;
         private static readonly string[] DigestTabs = ["statistics", "fields", "synonyms", "search-or-ask"];
@@ -747,6 +797,65 @@ namespace IndxServer.Services.Observr
             var ask = new ObservrSearchOrAskSetupAsk(SetupKind, teamId, dataSetName, review.Site, review.FieldEvidence.Select(f => f.Name).ToList(),
                 review.Records, review.Sampled, review.FieldEvidence, names, top, zero, current, review.RecordsReport);
             return await SendAsync(token, teamId, dataSetName, SetupKind, "", ask, ct);
+        }
+
+        /// <summary>"Review my filter panels" on the Filter panels tab (30 Nov 2026): the panels as a page
+        /// shows them, how often visitors filtered by each over 90 days, and the searches for scale.
+        /// Observr proposes an order and clearer names; which panels are shown is the owner's.</summary>
+        public async Task<ObservrOutcome> AskFilterPanelsAsync(string teamId, string dataSetName, CancellationToken ct)
+        {
+            if (Refused(out var token) is { } refused) return new ObservrOutcome(refused);
+            var engine = engines.FindSearchEngine(dataSetName, teamId);
+            if (engine == null || engine.Status.SystemState != SystemState.Ready || statistics.Store is not { } store)
+                return new ObservrOutcome(ObservrStatus.Failed, Reason: "datasetNotReady");
+            var rows = DatasetFilters.Read(engine, metadata.LoadCategory(teamId, dataSetName), filterSetups.Load(teamId, dataSetName), out _, out _);
+            var today = store.Today(teamId, dataSetName);
+            var from = today - FilterPanelsDays + 1;
+            var byField = store.TopFilters(teamId, dataSetName, from, today, 100_000)
+                .GroupBy(x => x.Field).ToDictionary(g => g.Key, g => g.Sum(x => x.Uses), StringComparer.Ordinal);
+            long UsesOf(FilterRow r) => r.IsCategories ? (r.Levels ?? []).Sum(l => byField.GetValueOrDefault(l)) : byField.GetValueOrDefault(r.Field);
+            var briefs = rows.Select(r => new ObservrFilterRowBrief(r.Field, r.EffectiveLabel, PanelName(r.EffectiveKind), r.Shown,
+                r.ValueCount, r.LeftOut, r.IsNew, UsesOf(r))).ToList();
+            var searches = store.TimeSeries(teamId, dataSetName, from, today).Sum(d => d.Searches);
+            var ask = new ObservrFilterPanelsAsk(FilterPanelsAskKind, teamId, dataSetName, Site(teamId, dataSetName),
+                rows.Select(r => r.Field).ToList(), briefs, searches, FilterPanelsDays);
+            return await SendAsync(token, teamId, dataSetName, FilterPanelsAskKind, "", ask, ct);
+        }
+
+        /// <summary>A panel as the owner reads it in the console.</summary>
+        private static string PanelName(FilterKind kind) => kind switch
+        {
+            FilterKind.Values => "list", FilterKind.Buttons => "buttons", FilterKind.Range => "range",
+            FilterKind.Buckets => "buckets", FilterKind.Toggle => "switch", FilterKind.Hierarchy => "category menu", _ => kind.ToString(),
+        };
+
+        /// <summary>
+        /// Carries out a filter panels change on the saved setup, as the tab's Save does: the fields
+        /// named first in the order given and the rest after as they were, and the names given; which
+        /// panels are shown stays as the owner has it. Checked whole (<see cref="DatasetFilters.Validate"/>) before it is saved.
+        /// A field the dataset no longer filters by is skipped. Returns why not, or null.
+        /// </summary>
+        public string? ApplyFilterPanels(string teamId, string dataSetName, ObservrFilterPanelsChange c)
+        {
+            var engine = engines.FindSearchEngine(dataSetName, teamId);
+            if (engine == null) return "The dataset is not loaded.";
+            var rows = DatasetFilters.Read(engine, metadata.LoadCategory(teamId, dataSetName), filterSetups.Load(teamId, dataSetName), out var dataset, out var levels);
+            var byField = rows.ToDictionary(r => r.Field, StringComparer.Ordinal);
+            var first = (c.Order ?? []).Where(byField.ContainsKey).Distinct().ToList();
+            var ordered = first.Select(f => byField[f]).Concat(rows.Where(r => !first.Contains(r.Field)));
+            var setup = new FilterSetup();
+            foreach (var r in ordered)
+            {
+                var name = c.Names?.GetValueOrDefault(r.Field) is { } n && !string.IsNullOrWhiteSpace(n) ? n.Trim() : r.Label;
+                setup.Fields.Add(new FilterSetupField
+                {
+                    Field = r.Field, Label = name, Kind = r.Kind, Edges = r.Edges?.ToList(), Display = r.Display, StartCollapsed = r.StartCollapsed,
+                    Shown = r.Shown,
+                });
+            }
+            if (DatasetFilters.Validate(setup, dataset, levels) is { } problem) return problem;
+            filterSetups.Save(teamId, dataSetName, setup);
+            return null;
         }
 
         private static List<string> SearchableFields(IServerSearchEngine engine) => engine.GetFieldList().Where(f => f.WordMatching || f.PatternMatching != null).Select(f => f.Name).ToList();
@@ -1165,6 +1274,13 @@ namespace IndxServer.Services.Observr
                 if (!undo.HasQueryParameters) { undo.HasQueryParameters = true; undo.QueryParametersBefore = before == null ? null : JsonSerializer.Serialize(before, UndoJson); }
                 done.Add(ObservrProposal.QueryParametersKind);
             }
+            foreach (var p in chosen.Where(p => p.Kind == ObservrProposal.FilterPanelsKind && p.FilterPanels != null))
+            {
+                var before = filterSetups.Load(f.TeamId, f.DataSetName);
+                if (ApplyFilterPanels(f.TeamId, f.DataSetName, p.FilterPanels!) is { } whyNot) return whyNot;
+                if (!undo.HasFilterSetup) { undo.HasFilterSetup = true; undo.FilterSetupBefore = before == null ? null : JsonSerializer.Serialize(before, UndoJson); }
+                done.Add(ObservrProposal.FilterPanelsKind);
+            }
             foreach (var p in chosen.Where(p => p.Kind == ObservrProposal.SupportTicketKind && p.Ticket != null))
             {
                 if (SendTicket(f, p.Ticket!) is { } whyNot) return whyNot;
@@ -1332,6 +1448,12 @@ namespace IndxServer.Services.Observr
                     if (undo.QueryParametersBefore is { } json && JsonSerializer.Deserialize<DatasetQueryParameters>(json, UndoJson) is { } p) queryParameters.Save(f.TeamId, f.DataSetName, p);
                     else queryParameters.Delete(f.TeamId, f.DataSetName);
                     done.Add(ObservrProposal.QueryParametersKind);
+                }
+                if (undo.HasFilterSetup)
+                {
+                    filterSetups.Save(f.TeamId, f.DataSetName,
+                        undo.FilterSetupBefore is { } json ? JsonSerializer.Deserialize<FilterSetup>(json, UndoJson) : null);
+                    done.Add(ObservrProposal.FilterPanelsKind);
                 }
                 string? why = null;
                 if (undo.FieldConfigurationBefore.Count > 0)

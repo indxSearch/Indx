@@ -2,6 +2,9 @@
 .filters-note, .filters-error { font: var(--indx-text-sm); color: var(--lv5); margin: 0; }
 .filters-error { color: var(--CSignal); }
 .filters-list { min-width: 0; }
+/* The help, and Observr's action at the end of the row, as on the other tabs. */
+.filters-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.filters-top .indx-section-help { margin: 0; }
 
 /* A row: grip, name (with the field's values after its raw name), panel, shown, move buttons. The
    head lines up with the cells: the grip and the list's gap after it (4px) are its first column.
@@ -23,6 +26,9 @@
 .filters-fixed { font: var(--indx-text-xs); color: var(--lv6); }
 .filters-count { color: var(--lv4); font-variant-numeric: tabular-nums; }
 .filters-labelled { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.filters-setting-label { font: var(--indx-text-xs); color: var(--lv6); }
+/* The share slider takes the group's width. */
+.filters-applies { align-items: stretch; align-self: stretch; }
 
 /* The open field: a wide modal, the drawing and its picker on the left, the settings in groups. */
 .filters-tab ::deep .filters-modal { max-width: 920px; width: 94vw; gap: 16px; }

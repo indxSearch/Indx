@@ -28,6 +28,16 @@
     background: var(--lv8);
 }
 
+/* The bar under the pointer, a step quieter than the next level: a third of the way to lv4, or from
+   lv8 a quarter of the way to lv5. No transition: systm moves only while waiting. */
+.indx-histrange:not(.indx-histrange--disabled) .indx-histrange-bar:hover {
+    background: color-mix(in srgb, var(--lv3), var(--lv4) 30%);
+}
+
+.indx-histrange:not(.indx-histrange--disabled) .indx-histrange-bar--in:hover {
+    background: color-mix(in srgb, var(--lv8), var(--lv5) 25%);
+}
+
 .indx-histrange-ends {
     display: flex;
     align-items: center;

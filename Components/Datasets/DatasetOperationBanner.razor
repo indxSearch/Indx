@@ -1,0 +1,99 @@
+@using System.Globalization
+@using IndxServer.Engine
+@implements IDisposable
+@* A delete or transfer running on this dataset, or one that failed a few minutes ago: what it is,
+   since when, and how far, read from the server (DatasetOperation), so any visit to the page shows
+   it, whoever started it and from wherever (the console, the admin page, the API). Leaving the page
+   does not stop it, and the banner says so: that is what looked like stopping before (30 Nov 2026).
+   A delete and the move of the records are one database statement each, so they have a time and
+   no percentage; a transfer's reload under the new team has one. Reads the server once a second
+   while one runs; when it is over the shell is told, since the dataset has gone from this team. *@
+
+@if (_op is { } op)
+{
+    <div class="dob">
+        @if (op.Running)
+        {
+            <Alert Variant="info" Title="@Text(Title(op))">
+                <div class="dob-body">
+                    <span class="dob-line">
+                        @Detail(op), started <TimeAgo At="op.Started" />.
+                        It carries on if you leave this page.
+                    </span>
+                    @if (op.Percent is { } pct)
+                    {
+                        <ProgressBar Value="pct" ShowLabel="true" />
+                    }
+                    else
+                    {
+                        <span class="dob-wait"><Spinner Size="14" /> <span>@Waiting(op)</span></span>
+                    }
+                </div>
+            </Alert>
+        }
+        else
+        {
+            <Alert Variant="destructive" Title="@Text(op.Kind == DatasetOperationKind.Delete ? "The delete failed" : "The transfer failed")">
+                <span class="dob-line">@op.Error It stopped <TimeAgo At="op.Finished" />, and the dataset is still here.</span>
+            </Alert>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public DatasetContext Ctx { get; set; } = default!;
+
+    private DatasetOperation? _op;
+    private CancellationTokenSource? _cts;
+
+    protected override void OnParametersSet()
+    {
+        _op = Ctx.Operation;
+        if (_op is { Running: true } && _cts == null) Follow();
+    }
+
+    /// <summary>Reads the operation once a second until it is over, then tells the shell the
+    /// dataset has gone (or says it failed, which the next read shows).</summary>
+    private void Follow()
+    {
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        _ = IndxServer.Services.ProgressPoller.RunAsync(TimeSpan.FromSeconds(1),
+            tick: async () =>
+            {
+                _op = Ctx.Operation;
+                if (_op is { Running: true }) return true;
+                _cts = null;
+                // Over. Gone from this team when it succeeded (no operation left); still here when it failed.
+                if (_op == null) await Ctx.NotifyDatasetListChangedAsync();
+                else Ctx.NotifyChanged();
+                return false;
+            },
+            render: () => InvokeAsync(StateHasChanged), ct);
+    }
+
+    private string Target(DatasetOperation op) =>
+        Ctx.MyTeams.FirstOrDefault(t => t.Team.Id.ToString() == op.TargetTeamId).Team?.Name ?? "another team";
+
+    private string Title(DatasetOperation op) => op.Kind == DatasetOperationKind.Delete
+        ? "Deleting this dataset"
+        : op.Step == "reload" ? $"Loading it in {Target(op)}" : $"Moving it to {Target(op)}";
+
+    private string Detail(DatasetOperation op)
+    {
+        var records = op.Records > 0 ? $"{op.Records.ToString("N0", CultureInfo.InvariantCulture)} records" : "Its records";
+        return op.Kind == DatasetOperationKind.Delete
+            ? $"{records} and everything set up for it are being deleted"
+            : op.Step == "reload" ? $"{records} have moved; they are being loaded and indexed there"
+            : $"{records} are moving to {Target(op)}";
+    }
+
+    /// <summary>The database statement reports nothing, so say what is waited for instead of a percentage.</summary>
+    private static string Waiting(DatasetOperation op) => op.Kind == DatasetOperationKind.Delete
+        ? "The dataset leaves the list when the database is done."
+        : "In one go in the database; it shows no percentage until the records are there.";
+
+    private static RenderFragment Text(string text) => builder => builder.AddContent(0, text);
+
+    public void Dispose() => _cts?.Cancel();
+}

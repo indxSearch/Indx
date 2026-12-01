@@ -44,6 +44,23 @@ namespace IndxServer.Services
         [JsonStringEnumMemberName("any")] Any,
     }
 
+    /// <summary>Whether a panel is always there, or arrives when it applies: when a good share of the
+    /// results have a value in its field and the field splits them (30 Nov 2026).</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<FilterWhen>))]
+    public enum FilterWhen
+    {
+        [JsonStringEnumMemberName("always")] Always,
+        [JsonStringEnumMemberName("applies")] Applies,
+    }
+
+    /// <summary>How a panel that applies arrives: at the bottom of the column, or unfolding in its place.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<FilterArrive>))]
+    public enum FilterArrive
+    {
+        [JsonStringEnumMemberName("appear")] Appear,
+        [JsonStringEnumMemberName("unfold")] Unfold,
+    }
+
     /// <summary>
     /// How a filter's panel is drawn (28 Nov 2026), as intrface's <c>FilterDisplay</c>: one set of
     /// settings for every kind, each read by the kinds it fits; null is the default. A range is three
@@ -79,6 +96,17 @@ namespace IndxServer.Services
         /// <summary>Values: several ticked values ask for all of them or any. Null: all on a field that
         /// holds a list (genres), any on one that holds one value per record (a decade).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FilterMatch? Match { get; init; }
+        /// <summary>Any panel but the category menu: always there, or arriving when it applies (30 Nov
+        /// 2026). Null: a page decides, a field few records have arriving when it applies.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FilterWhen? When { get; init; }
+        /// <summary>A panel that applies: appearing at the bottom of the column (null, the default) or unfolding in its place.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FilterArrive? Arrive { get; init; }
+        /// <summary>A panel that applies: arrives when this percentage of the results have a value in
+        /// its field, 1 to 100; null, 30.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AppliesFrom { get; init; }
+        /// <summary>A panel that applies: or arrives when its field is this many times as common in the
+        /// results as in the whole dataset, in at least 5% and 10 of them; 0 turns it off; null, 3.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? JumpFrom { get; init; }
 
         /// <summary>Nothing set: every default.</summary>
         [JsonIgnore] public bool IsEmpty => this == new FilterDisplay();

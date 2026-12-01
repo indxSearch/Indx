@@ -6,7 +6,8 @@
    dataset of any size never passes through the Blazor connection; the link carries a token, the
    export endpoint counts the records it writes under it, and this reads the count twice a second.
    Before the first record the database is sorting the dataset by key, which is most of the wait on
-   a large one, so that phase has a name of its own. *@
+   a large one, so that phase has a name of its own. The browser goes on downloading when the
+   page is left; opened again, this finds the download by user and dataset and shows it again. *@
 
 <div class="ddl">
     <Button Variant="secondary" Size="micro" IconLeft="DatasetIcons.Download" Loading="@_running"
@@ -32,6 +33,8 @@
     [Parameter, EditorRequired] public string TeamName { get; set; } = default!;
     /// <summary>The document count beside the button while nothing runs (the Options tab).</summary>
     [Parameter] public bool ShowCount { get; set; }
+    /// <summary>Who is looking, to find their download still running (the app cascades it).</summary>
+    [CascadingParameter] private Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? AuthState { get; set; }
 
     private Guid _token = Guid.NewGuid();
     private bool _running;
@@ -50,6 +53,20 @@
             : Total is > 0
                 ? $"{_written.ToString("N0", CultureInfo.InvariantCulture)} of {Total.Value.ToString("N0", CultureInfo.InvariantCulture)} documents"
                 : $"{_written.ToString("N0", CultureInfo.InvariantCulture)} documents");
+
+    /// <summary>A download of this dataset the same user started and left the page during: the
+    /// browser is still at it, so the bar picks it up where it is.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState == null) return;
+        var user = (await AuthState).User;
+        var userId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (userId == null || Progress.FindRunning(Ctx.TeamId, Ctx.Name, userId) is not { } running) return;
+        _token = running.Token;
+        _written = running.Entry.Written;
+        _running = true; _finished = null; _clicked = DateTimeOffset.UtcNow;
+        _poll = new Timer(_ => InvokeAsync(Tick), null, TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(500));
+    }
 
     // Runs as the browser follows the link; the token is already in it.
     private void Start()

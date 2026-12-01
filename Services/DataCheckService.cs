@@ -111,7 +111,7 @@ namespace IndxServer.Services
         {
             using var conn = OpenReadOnly();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT COUNT(*) FROM JsonData WHERE Name = $d AND UserName = $t";
+            cmd.CommandText = "SELECT COUNT(*) FROM JsonData WHERE DataSetId = (SELECT Id FROM DataSet WHERE Name = $d AND UserName = $t)";
             cmd.Parameters.AddWithValue("$d", dataSetName);
             cmd.Parameters.AddWithValue("$t", teamId);
             return Convert.ToInt64(cmd.ExecuteScalar());
@@ -123,7 +123,7 @@ namespace IndxServer.Services
         {
             using var conn = OpenReadOnly();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT Id, RawText FROM JsonData WHERE Name = $d AND UserName = $t";
+            cmd.CommandText = "SELECT Id, RawText FROM JsonData WHERE DataSetId = (SELECT Id FROM DataSet WHERE Name = $d AND UserName = $t)";
             cmd.Parameters.AddWithValue("$d", dataSetName);
             cmd.Parameters.AddWithValue("$t", teamId);
             using var reader = cmd.ExecuteReader();

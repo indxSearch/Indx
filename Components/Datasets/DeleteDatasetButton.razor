@@ -3,7 +3,7 @@
    upload flow's stuck and error panels, which are the way out when Options is unreachable. Each
    site owns its own modal; they never render together. *@
 
-<Button Variant="@TriggerVariant" Size="micro" IconLeft="DatasetIcons.Delete" @onclick="() => _open = true">Delete dataset</Button>
+<Button Variant="@TriggerVariant" Size="micro" IconLeft="DatasetIcons.Delete" Disabled="@Ctx.IsBeingMovedOrDeleted" @onclick="() => _open = true">Delete dataset</Button>
 
 <ConfirmModal @bind-Open="_open" Title="@($"Delete {Ctx.Name}?")" Consequences="Consequences"
               TypeToConfirm="@Ctx.Name" ConfirmLabel="Delete dataset" ConfirmIcon="DatasetIcons.Delete" OnConfirm="DeleteAsync" />

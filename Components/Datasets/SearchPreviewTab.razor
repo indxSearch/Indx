@@ -580,6 +580,9 @@ else
             Text = text ?? string.Empty, MaxNumberOfRecordsToReturn = PreviewHits, EnableMatchReport = true,
             EnableFacets = string.IsNullOrWhiteSpace(text), FilterExpression = filters.Expression(TypeOf),
             SortBy = sort?.Field ?? string.Empty, SortAscending = sort?.Ascending ?? false,
+            // A sort picked here is a visitor's sort, as intrface sends it: the boost rules left out,
+            // which would order the list before the field; the bury rules kept.
+            Ranking = sort != null ? new global::Indx.Http.RankingProxy { BoostRules = false } : null,
         };
         var result = Ctx.Engines.Search(query, Ctx.Name, Ctx.TeamId);
         var hits = new List<PreviewHit>();

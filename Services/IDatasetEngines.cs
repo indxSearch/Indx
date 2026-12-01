@@ -71,6 +71,13 @@ namespace IndxServer.Services
         /// <summary>Stops the running wake and returns the dataset to hibernation.</summary>
         Task CancelWakeAsync(string dataSetName, string teamId);
 
+        // Deletes and transfers. The server records them while they run, so any page shows them.
+        /// <summary>The delete or transfer running on this dataset, or one that failed in the last
+        /// few minutes; null when there is none.</summary>
+        DatasetOperation? GetOperation(string dataSetName, string teamId) => null;
+        /// <summary>The team's datasets with a delete or transfer running, and those on their way in.</summary>
+        IReadOnlyList<DatasetOperation> GetRunningOperations(string teamId) => [];
+
         string[] GetKeyFieldCandidates(string dataSetName, string teamId);
         string? SetKeyField(string dataSetName, string teamId, string fieldName, out bool needsReloadToReKey);
         string? ValidateExternalLoadForCustomKey(string dataSetName, string teamId, Stream jsonStream);
@@ -135,6 +142,8 @@ namespace IndxServer.Services
         public WakeProgress? GetWakeProgress(string d, string t) => M.GetWakeProgress(d, t);
         public string? GetWakeError(string d, string t) => M.GetWakeError(d, t);
         public Task CancelWakeAsync(string d, string t) => M.CancelWakeAsync(d, t);
+        public DatasetOperation? GetOperation(string d, string t) => M.GetOperation(d, t);
+        public IReadOnlyList<DatasetOperation> GetRunningOperations(string t) => M.GetRunningOperations(t);
         public string[] GetKeyFieldCandidates(string d, string t) => M.GetKeyFieldCandidates(d, t);
         public string? SetKeyField(string d, string t, string field, out bool needsReload) => M.SetKeyField(d, t, field, out needsReload);
         public string? ValidateExternalLoadForCustomKey(string d, string t, Stream s) => M.ValidateExternalLoadForCustomKey(d, t, s);

@@ -259,7 +259,7 @@ else
 
         /// <summary>Loading, indexing or waking: the figures are in flux, so the card shows
         /// progress rather than counts.</summary>
-        public bool IsMoving => Label is "Loading" or "Loaded" or "Indexing" or "Waking" or "Hibernating";
+        public bool IsMoving => Label is "Loading" or "Loaded" or "Indexing" or "Waking" or "Hibernating" or "Deleting" or "Moving";
 
         /// <summary>What a moving dataset is doing, in the reader's words rather than the engine's
         /// state name.</summary>
@@ -269,6 +269,8 @@ else
             "Indexing"            => "Building the index",
             "Waking"              => "Loading from the database",
             "Hibernating"         => "Freeing memory",
+            "Deleting"            => "Being deleted; it leaves the list when that is done",
+            "Moving"              => "Moving to another team",
             _                     => Label,
         };
 
@@ -347,7 +349,10 @@ else
                     for (var i = 0; i < _rows.Count; i++)
                     {
                         if (!IsTransient(_rows[i])) continue;
+                        var leaving = _rows[i].Label is "Deleting" or "Moving";
                         _rows[i] = Describe(_rows[i].Name, teamId);
+                        // Deleted or moved: it is no longer the team's, so the list is read again.
+                        if (leaving && _rows[i].Label is not ("Deleting" or "Moving")) { _ = InvokeAsync(Reload); return false; }
                         stillMoving |= IsTransient(_rows[i]);
                     }
                     return stillMoving;
@@ -363,12 +368,17 @@ else
     /// rebuilding, or warm-up has not reached it yet. Only these are re-read while the page is
     /// open; anything else is settled until the user acts.</summary>
     private static bool IsTransient(Row row) =>
-        row.Percent is not null || row.Label is "Loading" or "Loaded" or "Indexing" or "Waking" or "Hibernating";
+        row.Percent is not null || row.Label is "Loading" or "Loaded" or "Indexing" or "Waking" or "Hibernating" or "Deleting" or "Moving";
 
     private Row Describe(string name, string teamId)
     {
         try
         {
+            // Being deleted or moved away (DatasetOperation): asked first, since the engine is about
+            // to go and its state says nothing about it. The count is what it began with, on disk.
+            if (Engines.GetOperation(name, teamId) is { Running: true } op)
+                return new Row(name, op.Kind == Engine.DatasetOperationKind.Delete ? "Deleting" : "Moving", DatasetStateChip.Working(),
+                               op.Records > 0 ? (int)Math.Min(op.Records, int.MaxValue) : null, op.Percent, CountsAreOnDisk: true);
             var ka = Engines.GetKeepAliveInfo(name, teamId);
             var engine = Engines.FindSearchEngine(name, teamId);
             var state = engine is { IsDisposed: false } ? engine.Status.SystemState : (SystemState?)null;

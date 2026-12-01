@@ -891,6 +891,8 @@
             Text = text, MaxNumberOfRecordsToReturn = Cap, EnableFacets = true, TimeOutLimitMilliseconds = ReadTimeoutMs,
             Filter = filter == null ? null : new FilterProxy(filter.SerializedKey),
             SortBy = sort, SortAscending = ascending,
+            // A column sorted is the records by that column: no boost or bury rule reorders them.
+            Ranking = string.IsNullOrEmpty(sort) ? null : new RankingProxy { BoostRules = false, BuryRules = false },
             Candidates = new CandidateProxy { MaxCandidates = ListBound(QueryParameters.Load(Ctx.TeamId, Ctx.Name)) },
         };
         var result = Ctx.Engines.Search(query, Ctx.Name, Ctx.TeamId);
@@ -918,6 +920,7 @@
     {
         Text = listed.Text, MaxNumberOfRecordsToReturn = upTo, EnableMatchReport = true, TimeOutLimitMilliseconds = ReadTimeoutMs,
         Filter = listed.Filter, SortBy = listed.SortBy, SortAscending = listed.SortAscending, Candidates = listed.Candidates,
+        Ranking = listed.Ranking,
     };
 
     /// <summary>

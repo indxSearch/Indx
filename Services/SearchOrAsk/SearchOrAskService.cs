@@ -451,13 +451,13 @@ namespace IndxServer.Services.SearchOrAsk
             long total;
             using (var count = conn.CreateCommand())
             {
-                count.CommandText = "SELECT COUNT(*) FROM JsonData WHERE UserName = $t AND Name = $d";
+                count.CommandText = "SELECT COUNT(*) FROM JsonData WHERE DataSetId = (SELECT Id FROM DataSet WHERE UserName = $t AND Name = $d)";
                 count.Parameters.AddWithValue("$t", teamId);
                 count.Parameters.AddWithValue("$d", dataSetName);
                 total = Convert.ToInt64(count.ExecuteScalar());
             }
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT RawText FROM JsonData WHERE UserName = $t AND Name = $d AND rowid % $m = 0 LIMIT $n";
+            cmd.CommandText = "SELECT RawText FROM JsonData WHERE DataSetId = (SELECT Id FROM DataSet WHERE UserName = $t AND Name = $d) AND rowid % $m = 0 LIMIT $n";
             cmd.Parameters.AddWithValue("$t", teamId);
             cmd.Parameters.AddWithValue("$d", dataSetName);
             cmd.Parameters.AddWithValue("$m", Math.Max(1, total / SearchOrAskAutomatic.SampleSize));

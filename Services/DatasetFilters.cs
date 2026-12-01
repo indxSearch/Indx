@@ -144,6 +144,9 @@ namespace IndxServer.Services
             // Nothing listed before typing: the search field is the panel (29 Nov 2026).
             if (d.Shown == 0 && d.Search == false) return $"{name} lists no values before typing and has no search field: it would show nothing.";
             if (f.Field == FilterSetup.CategoriesRow && d.Sort == FilterSort.Numeric) return "The category menu is ordered by count or A to Z, not as numbers.";
+            if (f.Field == FilterSetup.CategoriesRow && d.When == FilterWhen.Applies) return "The category menu is always there.";
+            if (d.AppliesFrom is < 1 or > 100) return $"{name} applies from a percentage of the results between 1 and 100.";
+            if (d.JumpFrom is < 0 or > 100) return $"{name}'s jump is from 0 (off) to 100 times as common as in the whole dataset.";
             return null;
         }
 

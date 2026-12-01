@@ -320,6 +320,11 @@ internal static class StartupPipeline
             // than its GUID. Falls back to the id if the name cannot be read.
             IndxServerInternalApi.TeamNameResolver =
                 app.Services.GetRequiredService<IndxServer.Monitor.TeamNames>().NameOf;
+            // A store from before datasets had ids is rewritten once, here rather than inside the
+            // first request that opens it: about 4 minutes per 5 million records.
+            var schemaWatch = System.Diagnostics.Stopwatch.StartNew();
+            if (new Indx.Storage.SqLiteManager(searchConnectionString).EnsureCurrentSchema())
+                Console.WriteLine($"✓ Search database migrated to dataset ids in {schemaWatch.Elapsed.TotalSeconds:F0} s");
             IndxServerInternalApi.StartUpSystem(searchConnectionString,
                 app.Services.GetRequiredService<ILoggerFactory>(), licensePath);
             Console.WriteLine($"✓ Search system initialized at: {searchDbPath}");
@@ -332,9 +337,23 @@ internal static class StartupPipeline
                 // Synonym lists and the per-dataset attachment column, for databases created before
                 // synonyms existed. Owned by the library, unlike the boost/metadata tables below.
                 accessTableManager.EnsureSynonymSchema();
-                // The (UserName, Name) index on JsonData, for databases created before it: without
-                // it every wake of a small dataset walked the team's whole table.
-                accessTableManager.EnsureDatasetIndex();
+                // A dataset delete the last run stopped part way: its records go now, beside the
+                // server's work. They belong to no dataset any more: a new one of the name has a new id.
+                // Logged, not written to the console: it may end after the monitor has taken the screen.
+                var deleteLogger = app.Services.GetRequiredService<ILogger<Program>>();
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        int finished = accessTableManager.FinishPendingDeletes();
+                        if (finished > 0)
+                            deleteLogger.LogInformation("Finished {Count} dataset delete(s) stopped by the last run", finished);
+                    }
+                    catch (Exception ex)
+                    {
+                        deleteLogger.LogWarning(ex, "Finishing a dataset delete stopped by the last run failed");
+                    }
+                });
             }
 
             // Per-dataset boost rules: ensure the server-owned table and wire the store (+ the

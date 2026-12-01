@@ -12,7 +12,8 @@
     @if (_bars.Count > 0)
     {
         double most = Math.Max(1, _bars.Max(b => b.Count));
-        <div @ref="_histogram" class="indx-histrange-bars" aria-hidden="true">
+        @* cursor-crosshair: the indx cursors set every element's cursor with !important, the bars' own crosshair too. *@
+        <div @ref="_histogram" class="indx-histrange-bars @(Disabled ? null : "cursor-crosshair")" aria-hidden="true">
             @for (int i = 0; i < _bars.Count; i++)
             {
                 var bar = _bars[i];

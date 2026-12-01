@@ -33,11 +33,16 @@
 .browse-note { color: var(--lv5); font: var(--indx-text-sm); margin: 0; }
 
 /* The frame: one bordered room as tall as the window leaves, the toolbar its top row and the
-   canvas the rest, scrolling inside; the chosen category's panel floats over its right edge. */
+   canvas the rest, scrolling inside; the chosen category's panel floats over its right edge.
+   What the window leaves is the header and everything around the frame, named by the tokens
+   that make it so the page never scrolls: the content's top padding (4 spacings), the panel
+   Surface's padding above and below (1 + 1), this tab's 16px margin, and the content's bottom
+   gutter (.content::after, --page-gutter, narrower on a phone). It was a flat 64px until
+   30 Nov 2026, counted with a 4px spacing; the spacing is 5px, and the page scrolled by 22px. */
 .browse-frame {
     display: flex;
     flex-direction: column;
-    height: calc(100vh - var(--header-height) - 64px);
+    height: calc(100dvh - var(--header-height) - var(--indx-spacing) * 6 - 16px - var(--page-gutter));
     min-height: 420px;
     border: 1px solid var(--lv2);
     background: var(--lv0);

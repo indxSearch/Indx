@@ -963,14 +963,40 @@ namespace IndxServer.Engine
             if (!persistence.DataSetExists())
                 return false;
 
-            // Rows first, instance second. GetOrCreateInstance builds a shell for any dataset
-            // that still has a DataSet row, and ResolveEngine auto-loads a shell that has
-            // records — so disposing first left a window in which a concurrent status poll
-            // (the panel polls once a second while loading/indexing) re-created the engine and
-            // loaded the rows that were about to be deleted. That zombie then answered for a
-            // dataset re-created under the same name. With the row gone before the dispose,
-            // nothing can appear behind the removal.
-            persistence.DeleteDataSet();
+            // Recorded while it runs, so a page can show it and a second one is refused (DatasetOperation).
+            BeginOperation(DatasetOperationKind.Delete, dataSetName, teamId, null, RecordsOf(dataSetName, teamId), "records");
+            string? failed = "The delete stopped before the end; see the server log.";
+            try
+            {
+                DeleteDataSetRows(dataSetName, teamId);
+                failed = null;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                failed = ex.Message;
+                throw;
+            }
+            finally
+            {
+                EndOperation(dataSetName, teamId, failed);
+            }
+        }
+
+        private void DeleteDataSetRows(string dataSetName, string teamId)
+        {
+            var db = new SqLiteManager(SearchDbConnectionString);
+
+            // The dataset's row first, the instance second, the records last. GetOrCreateInstance
+            // builds a shell for any dataset that still has a DataSet row, and ResolveEngine
+            // auto-loads a shell that has records — so disposing first left a window in which a
+            // concurrent status poll (the panel polls once a second while loading/indexing)
+            // re-created the engine and loaded the rows that were about to be deleted. That
+            // zombie then answered for a dataset re-created under the same name. With the row
+            // gone before the dispose, nothing can appear behind the removal. The records go in
+            // batches after the dispose, so the instance is not kept for the minutes they take; they
+            // are keyed by the dataset's id, so a new dataset of the name never sees them.
+            db.BeginDeleteDataSet(dataSetName, teamId);
             DisposeDataSetInstance(dataSetName, teamId);
             ForgetOutcomes(dataSetName, teamId);
             // A sleeping dataset has no instance for the dispose to forget it by.
@@ -989,9 +1015,11 @@ namespace IndxServer.Engine
             Carry(() => _observrStore?.Delete(teamId, dataSetName), dataSetName, teamId);
             Carry(() => _observrConversations?.Delete(teamId, dataSetName), dataSetName, teamId);
             Carry(() => _webhookStore?.DeleteDataset(teamId, dataSetName), dataSetName, teamId);
+            // The records, a batch per transaction. A failure here leaves the rest for the next
+            // startup (FinishPendingDeletes).
+            db.FinishDeleteDataSet(dataSetName, teamId, null);
             // Statistics survive a delete by design, so the history says where the gap came from.
             ReportChange(dataSetName, teamId, Services.DatasetChangeKind.Delete);
-            return true;
         }
 
         /// <summary>
@@ -1231,6 +1259,7 @@ namespace IndxServer.Engine
             if (!source.DataSetExists()) return $"Dataset '{dataSetName}' not found.";
             if (new Persistence(SearchDbConnectionString, newName, teamId).DataSetExists()) return $"Dataset '{newName}' already exists.";
             if (_shadowBuildsInProgress.ContainsKey(MakeKey(dataSetName, teamId))) return "A field-configuration or replace build is in progress; try again when it has finished.";
+            if (OperationObjection(dataSetName, teamId) is { } busy) return busy;
 
             var wasReady = FindInstance(dataSetName, teamId)?.Status.SystemState == SystemState.Ready;
             // Rows first, instance second, as DeleteDataSet does and for its reason: with the
@@ -1293,6 +1322,28 @@ namespace IndxServer.Engine
 
         internal void TransferOwnership(string dataSetName, string currentTeamId, string newTeamId)
         {
+            // Recorded while it runs, under the dataset's old key (DatasetOperation): the statement
+            // first, then the reload under the new team, whose monitor gives the percent.
+            BeginOperation(DatasetOperationKind.Transfer, dataSetName, currentTeamId, newTeamId, RecordsOf(dataSetName, currentTeamId), "records");
+            string? failed = "The transfer stopped before the end; see the server log.";
+            try
+            {
+                TransferOwnershipSteps(dataSetName, currentTeamId, newTeamId);
+                failed = null;
+            }
+            catch (Exception ex)
+            {
+                failed = ex.Message;
+                throw;
+            }
+            finally
+            {
+                EndOperation(dataSetName, currentTeamId, failed);
+            }
+        }
+
+        private void TransferOwnershipSteps(string dataSetName, string currentTeamId, string newTeamId)
+        {
             // Rows first, instance second: see RenameDataSet.
             var db = new SqLiteManager(SearchDbConnectionString);
             db.TransferOwnership(dataSetName, currentTeamId, newTeamId);
@@ -1316,6 +1367,7 @@ namespace IndxServer.Engine
             MoveSavedEmbeddings(dataSetName, currentTeamId, dataSetName, newTeamId);
 
             // Warm up the engine for the new owning team, same as InitializeSystem does on startup.
+            StepOperation(dataSetName, currentTeamId, "reload");
             var instance = FindInstance(dataSetName, newTeamId);
             if (instance?.Persistence != null && instance.Persistence.NumberOfJsonRecords() > 0)
             {
@@ -2045,7 +2097,9 @@ namespace IndxServer.Engine
                     query.Counts[name] = ResolveRequestFilter(engine, null, expression ?? string.Empty, queryProxy.FilterParameters)!;
 
             // The client's boosts merged with the dataset's stored, currently active boost rules,
-            // which apply to every search (6.0: until then only with the client's EnableBoost).
+            // which apply to every search (6.0: until then only with the client's EnableBoost)
+            // unless it sends ranking.boostRules false: a sort the visitor chose, where the rules
+            // would order the list before the field. Any key may ask; it changes the order only.
             var merged = new List<Boost>();
             if (ranking?.Boosts != null)
                 for (int i = 0; i < ranking.Boosts.Length; i++)
@@ -2057,7 +2111,7 @@ namespace IndxServer.Engine
                         ?? throw new ArgumentException($"boosts[{i}]: {boostError}"));
                 }
 
-            if (_boostStore != null)
+            if (_boostStore != null && ranking?.BoostRules != false)
             {
                 var today = DateOnly.FromDateTime(DateTime.UtcNow);
                 var ruleBoosts = _boostStore.BuildActiveBoosts(engine, teamId, dataSetName, today)
@@ -2090,7 +2144,7 @@ namespace IndxServer.Engine
                     buries.Add(engine.CreateBury(ResolveFilterOrThrow(engine, b.FilterProxy), b.BuryStrength, out var buryError)
                         ?? throw new ArgumentException($"buries[{i}]: {buryError}"));
                 }
-            if (_buryStore != null)
+            if (_buryStore != null && ranking?.BuryRules != false)
             {
                 var today = DateOnly.FromDateTime(DateTime.UtcNow);
                 var sum = buries.Sum(b => (int)b.BuryStrength);

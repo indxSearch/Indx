@@ -317,6 +317,12 @@ namespace IndxServer.Components.Datasets
         public FieldImportOutcome? FieldImportOutcome { get; set; }
         public bool IsBusy => IsUploading || IsLoadIndexing || IsSaving;
 
+        /// <summary>The delete or transfer running on this dataset (or one that failed a few minutes
+        /// ago), from the server: it may have been started on another page, by someone else or over
+        /// the API. While one runs, the dataset cannot be deleted, moved or renamed again.</summary>
+        public IndxServer.Engine.DatasetOperation? Operation => Engines.GetOperation(Name, TeamId);
+        public bool IsBeingMovedOrDeleted => Operation is { Running: true };
+
         // ── UI state shared between tabs ──────────────────────────────────────
         public string ActiveTab { get; set; } = "fields";
 
