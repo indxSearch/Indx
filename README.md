@@ -205,6 +205,27 @@ the same tree as a list. Full screen is a click away for a wide catalogue. A cat
 has selected or bought from in the last 90 days carries a small mark, for the editor who wants to
 know where the catalogue is thin; the counts behind the marks are in the category's panel.
 
+## Filter panels
+
+**Filter panels** decide which filters a search page shows, in what order, with what names, and
+how each is drawn: a list of checkboxes, radio buttons or buttons, a range with a slider and a
+histogram, buckets, or a switch. Open a field and its panel is drawn from your own data, so you see
+the values and counts a visitor will see. A panel can always show, or arrive once the results come to
+have its field. Any page reads the setup over the API, and [intrface](https://github.com/indxSearch/intrface)'s
+AutoFilters draws it as set here.
+
+![Filter panels: the Brand field opened, its panel drawn as checkboxes with counts, the looks to
+choose from, and its name, list and order settings](docs/images/console-filter-panels.png)
+
+## Search preview
+
+**Search preview** searches the dataset the way your visitors will, with the settings it has now:
+type, and the results and facets follow every keystroke. A misspelled search shows how many records
+matched as typed and how many within a typo, so you can see Indx find what was meant.
+
+![Search preview on the films demo: "spielbreg" typed, Steven Spielberg's films listed, 45 matches
+within one typo, and facets for year, genres, countries and languages](docs/images/console-search-preview.png)
+
 ## Boost rules
 
 Ranking rules that lift matching documents in every search of the dataset, or, as **bury

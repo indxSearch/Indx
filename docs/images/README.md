@@ -5,7 +5,7 @@ the repository root, or `../images/<name>.png` from inside `docs/release-notes/`
 
 | File | Shows |
 |---|---|
-| `console-datasets.png` | A team's dataset list: five datasets, document counts, Ready chips |
+| `console-datasets.png` | A team's dataset list: six datasets, the films demo among them, document counts, Ready chips |
 | `console-datasets-hibernated.png` | The same list with a hibernated dataset, so the chip is visible (the *list*; the page itself is `console-hibernated-wake.png`) |
 | `console-field-configuration.png` | Field configuration on a nested 71-field dataset: objects and their children, types, the four roles, weights |
 | `console-records.png` | The Records section on `product-catalog-staging`: the records as a table, with filters, columns and the scan |
@@ -13,6 +13,8 @@ the repository root, or `../images/<name>.png` from inside `docs/release-notes/`
 | `console-hibernated-wake.png` | A hibernated dataset's page, with its Wake up action |
 | `console-status.png` | The Status tab on `bookshop`: the index and usage tiles, each with its icon |
 | `console-categories.png` | The Categories tab on `product-catalog-staging`: the category paths as a tree, opened to the second level |
+| `console-filter-panels.png` | Filter panels on `product-catalog-staging`: the Brand field opened, its panel drawn from the data, the three looks and its settings |
+| `console-search-preview.png` | Search preview on the films demo (Wikidata, CC0): "spielbreg" typed, Spielberg's films within one typo, the facets beside them |
 | `console-boost-rules.png` | Boost rules on `bookshop`: four rules, one scheduled, one switched off |
 | `console-synonyms.png` | The synonym list on `bookshop`: two-way entries and one one-way |
 | `console-query-parameters.png` | Query parameters on `bookshop`: the values a search takes when its request leaves them out, typos, typing and the result list in front, the rest under Advanced |
@@ -25,7 +27,7 @@ the repository root, or `../images/<name>.png` from inside `docs/release-notes/`
 | `admin-teams.png` | Admin → Teams: both teams with their members and team roles |
 | `admin-datasets.png` | Admin → Datasets: every dataset across every team, with keep-alive |
 | `admin-monitor.png` | Admin → Monitor: CPU and memory rings, the native pool, searches, every dataset's state, then the in-memory event stream |
-| `tour.gif` | The README's opening image: fifteen of the console shots above, 1.2 s each with a short crossfade, the dataset screens in the order of the dataset page's side menu. Built from them by `capture.mjs`, never edited by hand |
+| `tour.gif` | The README's opening image: sixteen of the console shots above, 1.2 s each with a short crossfade, the dataset screens in the order of the dataset page's side menu. Built from them by `capture.mjs`, never edited by hand |
 | `tui.png` | The terminal monitor: instance figures, the dataset table, the event stream |
 
 The console shots are **2912x1660 PNG** — a 1456x830 viewport at `deviceScaleFactor: 2`, dark
