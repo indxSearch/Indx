@@ -10,11 +10,25 @@ without changing the HTTP contract.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-03
+
+Small improvements to the console, on IndxSearchLib 6.0.0 as 2.0.0 is. The API and your data are
+unchanged: upgrading from 2.0.0 needs nothing but the new version.
+
 ### Changed
 
+- **Choosing a filter panel's type is easier.** In Filter panels, each type has a drawing of what it
+  looks like, and the choices sit above the preview and stay in place as you try them.
 - **Filter panels links its documentation.** "AutoFilters" in the tab's introduction opens the docs'
   how-to on filter panels: what the tab sets, the panels that appear when they apply, and how a page
   reads them.
+- **Pattern matching is explained better.** Field configuration says that it also matches across the
+  space between words, not only inside them.
+
+### Fixed
+
+- **A page's Observr button keeps its label on one line.** On a narrow window the label wrapped out of
+  the button.
 
 ## [2.0.0] - 2026-12-01
 
