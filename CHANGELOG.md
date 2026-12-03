@@ -10,6 +10,12 @@ without changing the HTTP contract.
 
 ## [Unreleased]
 
+### Changed
+
+- **Filter panels links its documentation.** "AutoFilters" in the tab's introduction opens the docs'
+  how-to on filter panels: what the tab sets, the panels that appear when they apply, and how a page
+  reads them.
+
 ## [2.0.0] - 2026-12-01
 
 Indx 2.0, on IndxSearchLib 6.0.0. Filter panels that appear when they apply, an exact search mode,
@@ -259,7 +265,7 @@ before upgrading; section 7 covers the HTTP API. `@indxsearch/intrface` and
 - **One set of records for count, facets and list.** `count` is the number of records that answer
   the search. Facets are counted over all of them, not the returned rows, and a facet's number is
   the number a filter on that value returns.
-- **Matching per field.** A field is matched by its words (`wordMatching`), inside its words
+- **Matching per field.** A field is matched by its words (`wordMatching`), by pattern
   (`patternMatching`), or both, with its own typo tolerance (`tolerance`) and its own weight in the
   ordering (`rerankWeight`). Field configuration in the console has a column for each, and the
   weight is a slider.

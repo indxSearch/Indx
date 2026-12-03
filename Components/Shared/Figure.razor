@@ -1,0 +1,15 @@
+@* An Indx Figure: a grey drawing of 70 by 50 pixels that shows what something is or does, for the
+   eye only (what it shows is always in text beside it). Drawn in the --lv ladder, so it follows the
+   theme. The drawings are in Figures.g.cs, from generate-blazor-figures.js. *@
+
+<svg class="@Class" width="@(70 * Scale)" height="@(50 * Scale)" viewBox="0 0 70 50" shape-rendering="crispEdges" aria-hidden="true">
+    @((MarkupString)Figures.Paths[Name])
+</svg>
+
+@code {
+    /// <summary>The figure's name, as in generate-blazor-figures.js.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    /// <summary>Whole multiples of 70 by 50 only, or its pixels blur.</summary>
+    [Parameter] public int Scale { get; set; } = 1;
+    [Parameter] public string? Class { get; set; }
+}

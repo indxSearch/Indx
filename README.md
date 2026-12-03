@@ -4,6 +4,10 @@ A self-hosted search service built on [Indx Search](https://indx.co). Blazor Ser
 
 ![A tour of the Indx console: the dataset list, a hibernated dataset, status, search statistics and journeys, field configuration, the records browser and its scan report, categories, query parameters, boost rules, synonyms, and the admin views of teams, datasets and the monitor](docs/images/tour.gif)
 
+**The film**, 52 seconds in the console: field setup, boost rules, Search or ask, statistics and Observr, and how fast it answers.
+
+<a href="https://www.youtube.com/watch?v=wIJgtIiuGBE"><img src="docs/images/film.png" width="560" alt="Play the film on YouTube: Indx: Search. Ask. Observe."></a>
+
 ## What's Included
 
 <table>
@@ -128,7 +132,7 @@ membership and per-team roles are managed.
 Data goes in as **JSON**, from the web UI or over the API.
 
 **From the UI:** open your dataset, upload a JSON file, mark how each field is searched, by its
-words, inside its words or both, and which are filterable / facetable / sortable, then
+words, by pattern or both, and which are filterable / facetable / sortable, then
 **Load & Index**. The search preview tab lets
 you try queries immediately.
 

@@ -17,7 +17,7 @@
             <tr>
                 <th>Field and type</th>
                 <th class="indx-col-check indx-col-check-wide"><span class="indx-th-tip" data-tooltip="Matches the field by its whole words: exactly, within a typo or two, and by their start. A field is searched when WordMatching or PatternMatching is on, and at least one field must be.">WordMatching</span></th>
-                <th class="indx-col-check indx-col-check-wide"><span class="indx-th-tip" data-tooltip="Matches inside words: a query finds the field by any part of a word. With WordMatching too, the field is matched both ways. Leave it off for codes, identifiers and tags.">PatternMatching</span></th>
+                <th class="indx-col-check indx-col-check-wide"><span class="indx-th-tip" data-tooltip="Matches by short runs of characters, inside words and across the space between them: a query finds the field by any part of a word or a phrase. With WordMatching too, the field is matched both ways. Leave it off for codes, identifiers and tags.">PatternMatching</span></th>
                 @if (ShowProfiles)
                 {
                     <th class="indx-col-profile"><span class="indx-th-tip" data-tooltip="A searched field's search settings under a name many fields share: its typos, its weight in the reranker and its pattern setup. Each profile in the menu can be edited from there.">Profile</span></th>

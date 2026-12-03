@@ -3,8 +3,10 @@
 .filters-error { color: var(--CSignal); }
 .filters-list { min-width: 0; }
 /* The help, and Observr's action at the end of the row, as on the other tabs. */
-.filters-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.filters-top .indx-section-help { margin: 0; }
+.filters-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; }
+/* Beside the action while 300px of text fits there; narrower, the action goes under it, at the left. */
+.filters-top .indx-section-help { margin: 0; flex: 1 1 300px; min-width: 0; }
+@media (max-width: 760px) { .filters-top ::deep .indx-page-action { margin-left: 0; } }
 
 /* A row: grip, name (with the field's values after its raw name), panel, shown, move buttons. The
    head lines up with the cells: the grip and the list's gap after it (4px) are its first column.
@@ -30,8 +32,10 @@
 /* The share slider takes the group's width. */
 .filters-applies { align-items: stretch; align-self: stretch; }
 
-/* The open field: a wide modal, the drawing and its picker on the left, the settings in groups. */
-.filters-tab ::deep .filters-modal { max-width: 920px; width: 94vw; gap: 16px; }
+/* The open field: a wide modal, the picker and the drawing on the left, the settings in groups. Held
+   at the top, not centred as a modal is: its height changes with the panel picked, and centred it
+   moved the choices under the pointer. */
+.filters-tab ::deep .filters-modal { max-width: 920px; width: 94vw; gap: 16px; align-self: flex-start; margin-top: 7.5vh; }
 .filters-modal-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 28px; align-items: start; }
 .filters-modal-left { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; min-width: 0; }
 .filters-modal-left > .filters-stage, .filters-modal-left > .filters-picker { align-self: stretch; }
@@ -77,26 +81,12 @@
 
 /* The panel to pick, each a small drawing. */
 .filters-picker { display: flex; flex-wrap: wrap; gap: 4px; }
-.filters-look-pick { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; padding: 6px 4px; border: 0.5px solid var(--lv3); border-radius: var(--indx-radius); }
+.filters-look-pick { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 70px; padding: 8px 10px 6px; border: 0.5px solid var(--lv3); border-radius: var(--indx-radius); }
 .filters-look-pick:hover { background: var(--lv2); }
 .filters-look-pick:focus-visible { outline: 2px solid var(--lv5); outline-offset: 1px; }
 .filters-look-on, .filters-look-on:hover { background: var(--lv2); border-color: var(--lv6); }
 .filters-look-label { font: var(--indx-text-2xs); color: var(--lv6); text-align: center; }
 .filters-look-on .filters-look-label { color: var(--lv8); }
-.filters-thumb { display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 40px; height: 24px; }
-.filters-thumb-row { display: flex; align-items: center; gap: 3px; }
-.filters-thumb-row .filters-d-box, .filters-thumb-row .filters-d-radio { width: 6px; height: 6px; }
-.filters-thumb-row .filters-d-radio.filters-d-on { background: var(--lv8); }
-.filters-thumb-line { display: block; width: 22px; height: 2px; background: var(--lv4); }
-.filters-thumb-cloud { display: flex; flex-wrap: wrap; align-content: center; gap: 2px; }
-.filters-thumb-pill { display: block; height: 6px; border-radius: 999px; background: var(--lv3); }
-.filters-thumb-pill.filters-d-on { background: var(--lv8); }
-.filters-thumb-bars { display: flex; align-items: flex-end; gap: 1px; height: 9px; }
-.filters-thumb-bars span { flex: 1; background: var(--lv3); }
-.filters-thumb .filters-d-track { margin: 3px; }
-.filters-thumb .filters-d-track span { width: 6px; height: 6px; top: -3px; }
-.filters-thumb .filters-d-switch { width: 14px; height: 8px; }
-.filters-thumb .filters-d-switch span { width: 4px; height: 4px; }
 
 @media (max-width: 900px) {
     .filters-head { display: none; }

@@ -1172,8 +1172,9 @@ a.btn-danger:hover {
 }
 .indx-list-toolbar-filter { flex: 0 1 220px; min-width: 140px; }
 /* A page's Observr action (ObservrPageAction): the last thing in the top row, at its right end.
-   After the count it keeps the count's push and sits beside it. */
-.indx-page-action { margin-left: auto; }
+   After the count it keeps the count's push and sits beside it. It is never squeezed: its label would
+   wrap inside the button, so the text beside it gives way. */
+.indx-page-action { margin-left: auto; flex: none; white-space: nowrap; }
 .indx-list-toolbar-end ~ .indx-page-action { margin-left: 12px; }
 .indx-list-toolbar-end {
     margin-left: auto;

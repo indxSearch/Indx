@@ -21,9 +21,13 @@
     <div class="filters-top">
         <p class="indx-section-help">
             The filter panels a search page shows, in this order, with these names, each drawn as set here.
-            Any page reads them, with intrface's AutoFilters or with panels of its own. Nothing here is required: a field you leave
+            Any page reads them, with intrface's <a href="https://v6.docs.indx.co/howto/filter-panels" target="_blank" rel="noopener">AutoFilters</a>
+            or with panels of its own. Nothing here is required: a field you leave
             alone gets what Indx chooses by itself, and a new field shows up at the end.
         </p>
+        @* (the link, 1 December 2026: to the docs' how-to on filter panels, which says what this tab sets,
+           the panels that appear when they apply, and how AutoFilters and a page of its own read them;
+           v6.docs.indx.co, as the console's other docs links) *@
         @* Observr reads how often visitors filter by each panel and proposes an order, what to hide or
            show, and clearer names (30 Nov 2026). It reads the saved setup, so not while this one has changes. *@
         <ObservrPageAction Label="Review my filter panels" OnClick="ReviewInAgent" Disabled="@IsDirty" />
@@ -92,10 +96,7 @@
                         {
                             <p class="filters-note">Indx leaves it out by itself: @open.LeftOut. Show it to offer it anyway; its panel gets a search field.</p>
                         }
-                        <div class="filters-stage">
-                            <span class="filters-stage-title">As a page shows it</span>
-                            @Drawing(open)
-                        </div>
+                        @* The choices above the drawing: its height changes with the choice, and below it they moved. *@
                         @if (!open.IsCategories && LooksOf(open).Count > 1)
                         {
                             <div class="filters-picker" role="radiogroup" aria-label="@($"{open.Name}: panel")">
@@ -104,12 +105,16 @@
                                     var id = look;
                                     <button type="button" role="radio" aria-checked="@(LookOf(open) == id ? "true" : "false")"
                                             class="filters-look-pick @(LookOf(open) == id ? "filters-look-on" : "")" title="@LookName(id)" @onclick="@(() => Pick(open, id))">
-                                        @Thumb(id)
+                                        <Figure Name="@FigureOf(id)" />
                                         <span class="filters-look-label">@LookName(id)</span>
                                     </button>
                                 }
                             </div>
                         }
+                        <div class="filters-stage">
+                            <span class="filters-stage-title">As a page shows it</span>
+                            @Drawing(open)
+                        </div>
                     </div>
                     <div class="filters-groups">@Groups(open)</div>
                 </div>
@@ -511,30 +516,11 @@
         </div>
     };
 
-    /// <summary>A look to pick, drawn tiny.</summary>
-    private static RenderFragment Thumb(string id) => __builder =>
+    /// <summary>The figure of a look to pick.</summary>
+    private static string FigureOf(string id) => id switch
     {
-        <span class="filters-thumb" aria-hidden="true">
-            @switch (id)
-            {
-                case "Checkboxes" or "Radio" or "Buckets":
-                    @for (var i = 0; i < 3; i++)
-                    {
-                        <span class="filters-thumb-row"><span class="@(id == "Radio" ? "filters-d-radio" : "filters-d-box") @(i == (id == "Buckets" ? 1 : 0) ? "filters-d-on" : "")"></span><span class="filters-thumb-line"></span></span>
-                    }
-                    break;
-                case "Buttons":
-                    <span class="filters-thumb-cloud">@foreach (var (w, i) in new[] { 14, 20, 10, 16, 12 }.Select((w, i) => (w, i))) { <span class="filters-thumb-pill @(i == 1 ? "filters-d-on" : "")" style="width: @(w)px"></span> }</span>
-                    break;
-                case "Range":
-                    <span class="filters-thumb-bars">@foreach (var h in new[] { 3, 6, 9, 7, 4, 2 }) { <span style="height: @(h)px"></span> }</span>
-                    <span class="filters-d-track"><span></span><span></span></span>
-                    break;
-                default:
-                    <span class="filters-thumb-row"><span class="filters-d-switch"><span></span></span><span class="filters-thumb-line"></span></span>
-                    break;
-            }
-        </span>
+        "Checkboxes" => "checkboxes", "Radio" => "radio-buttons", "Buttons" => "buttons",
+        "Range" => "range", "Buckets" => "buckets", _ => "toggle",
     };
 
     /// <summary>The open field's settings, in groups for its kind: its name and panel, a range's layers,
