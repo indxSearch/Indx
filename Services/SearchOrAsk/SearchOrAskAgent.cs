@@ -205,7 +205,12 @@ namespace IndxServer.Services.SearchOrAsk
                         shownKeys = picks.Select(p => p.DocumentKey).ToList();
                         await send("sources", picks.Select(p => new AskSource(p.N, p.DocumentKey, p.Title)).ToArray());
                         listShown = true;
-                        result = $"The page now lists your {picks.Count} picks, numbered in that order."
+                        // A message whose text came beside the call has ended the loop above, so this is
+                        // read only when none did. Over OpenRouter, Sonnet 5.5's text before a tool call
+                        // arrives as reasoning, never as content: it believed it had answered and, told
+                        // only that the list was shown, often wrote nothing more, and the quick summary
+                        // answered instead. Said plainly, it writes the answer in the next turn.
+                        result = $"The page now lists your {picks.Count} picks, numbered in that order. Nothing you wrote before this call is shown to the visitor: write your answer now, as text, citing the picks as [n]."
                             + (dropped > 0 ? $" {dropped} were left out: their key was not one your searches returned." : "");
                     }
                     else if (name == "read_records")

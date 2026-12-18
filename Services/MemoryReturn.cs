@@ -192,6 +192,12 @@ namespace IndxServer.Services
             // The runtime's own figures: Process.PrivateMemorySize64 reads 0 on macOS (26 Nov 2026).
             var before = GC.GetGCMemoryInfo(GCKind.Any);
             _policy.Done(due, last);
+#if INDX_RUST_ENGINE
+            // The engine's indexes live in native memory, which no collection reaches: its freed
+            // pages are handed back by the allocator's own call, whatever the managed heap holds.
+            // It stops no search: the allocator takes its own locks for a moment.
+            ReturnNativeMemory();
+#endif
             if (before.TotalCommittedBytes < WorthwhileBytes)
                 return;
             if (due == MemoryCollection.Aggressive)
@@ -209,5 +215,17 @@ namespace IndxServer.Services
             else
                 logger.LogDebug("Memory: a background collection ({Reason})", _policy.Reason);
         }
+
+#if INDX_RUST_ENGINE
+        private void ReturnNativeMemory()
+        {
+            long before = Environment.WorkingSet;
+            var started = Stopwatch.GetTimestamp();
+            if (!Indx.Api.NativeMemory.ReturnFreed())
+                return;
+            logger.LogInformation("Native memory given back ({Reason}): working set {Before} MB to {After} MB in {Ms} ms",
+                _policy.Reason, before >> 20, Environment.WorkingSet >> 20, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+#endif
     }
 }

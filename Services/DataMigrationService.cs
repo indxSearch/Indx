@@ -1,5 +1,5 @@
 using IndxServer.Data;
-using Indx.Storage;
+using IndxServer.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace IndxServer.Services

@@ -1,5 +1,5 @@
 ﻿using Indx.Api;
-using Indx.Storage;
+using IndxServer.Storage;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -25,7 +25,12 @@ namespace IndxServer.Engine
         IReadOnlyList<string> Removed,
         IReadOnlyList<string> TypeChanged,
         IReadOnlyList<string> LostRoles,
-        string? KeyFieldFallback);
+        string? KeyFieldFallback)
+    {
+        /// <summary>How many records the parser repaired on the way (a trailing comma, a control
+        /// character inside a text) and read. 0 when the file was clean.</summary>
+        public int RepairedRecords { get; init; }
+    }
 
     /// <summary>Which step of a running replace the dataset is in, for the UI. <c>Percent</c> is the
     /// progress of the current step where the step reports it (analyze, load, index), else -1.</summary>
@@ -60,7 +65,7 @@ namespace IndxServer.Engine
             _shadowMonitors[key] = monitor;
             _replaceProgress[key] = new ReplaceProgress(ReplaceStep.Preparing, -1);
 
-            SearchEngine? shadow = null;
+            Storage.PersistedEngine? shadow = null;
             string? failure = null;
             SearchEngineInstance? container = null;
             bool storeReplaced = false;
@@ -79,7 +84,7 @@ namespace IndxServer.Engine
                 // Atomic install. In-flight searches on the old engine keep working via the
                 // SearchEngineInstance indirection; only the inner pointer flips.
                 _replaceProgress[key] = new ReplaceProgress(ReplaceStep.Swapping, -1);
-                IServerSearchEngine? swappedOut;
+                Storage.PersistedEngine? swappedOut;
                 var live = shadow;
                 swappedOut = SwapIn(container, shadow, key, dataSetName);
                 // Ownership transferred, before anything that can throw: a throw with the shadow
@@ -154,63 +159,64 @@ namespace IndxServer.Engine
         /// The stream is re-read (Init resets to 0 after; Load resets to 0 before), so it must be
         /// seekable/buffered.
         /// </summary>
-        private (SearchEngine shadow, ReplaceSchemaChange summary) BuildShadowFromJson(
+        private (Storage.PersistedEngine shadow, ReplaceSchemaChange summary) BuildShadowFromJson(
             string dataSetName, string teamId, Stream jsonStream, ProcessMonitor monitor,
             Action<ReplaceProgress>? report = null, Func<FieldProxy[], FieldProxy[]>? startingRoles = null, Action? storeReplaced = null)
         {
             report ??= _ => { };
             ConfigurationParameters configuration;
-            using (var cfgRead = new Persistence(SearchDbConnectionString, dataSetName, teamId))
-                configuration = ConfigurationFor(cfgRead.ReadDataSetConfiguration()
-                    ?? throw new InvalidOperationException($"Dataset '{dataSetName}' has no configuration"), dataSetName, teamId);
-
-            var shadow = NewReplaceEngine(configuration, dataSetName, teamId);
+            FieldProxy[] oldConfig;
+            // The engine alone, without its store, through Init and the reconciling (which can
+            // reject the new schema): this phase must hold no db connection, so a rejected build
+            // leaves the dataset's db completely untouched — no lingering lock to break the next
+            // access. The current field config is read from the db first, without loading any
+            // documents, over a connection closed again before Init.
+            var engine = NewReplaceEngine(configuration = ReplaceConfiguration(dataSetName, teamId), dataSetName, teamId);
+            Storage.PersistedEngine? shadow = null;
             try
             {
-                // Current field config — restored from the db without loading any documents.
-                FieldProxy[] oldConfig = shadow.LoadDocumentFieldsFromDb()
-                    ? shadow.GetFieldConfiguration()
-                    : Array.Empty<FieldProxy>();
-
-                // Detach persistence while we Init + reconcile (which can reject the new schema). This
-                // phase must hold no db connection, so a rejected build leaves the dataset's db
-                // completely untouched — no lingering lock to break the next access.
-                shadow.Persistence?.Dispose();
-                shadow.Persistence = null;
+                using (var read = new Persistence(SearchDbConnectionString, dataSetName, teamId))
+                    oldConfig = Storage.PersistedEngine.ReadStoredFields(engine, read, out _)
+                        ? engine.GetFieldConfiguration()
+                        : Array.Empty<FieldProxy>();
 
                 jsonStream.Position = 0;
                 report(new ReplaceProgress(ReplaceStep.Analyzing, 0));
                 var initMonitor = new ProcessMonitor();
-                shadow.Init(jsonStream, initMonitor);
+                engine.Init(jsonStream, initMonitor);
                 WaitReporting(initMonitor, p => report(new ReplaceProgress(ReplaceStep.Analyzing, p)));
                 if (!initMonitor.Succeeded)
-                    throw new InvalidOperationException($"Replace analyze failed: {initMonitor.ErrorMessage ?? "unknown error"}", initMonitor.Exception);
+                    throw new ParseFailedException($"Replace analyze failed: {initMonitor.ErrorMessage ?? "unknown error"}",
+                        Services.ParseReport.From(initMonitor), initMonitor.Exception);
 
                 report(new ReplaceProgress(ReplaceStep.Reconciling, -1));
                 // Re-key from the declared field. If the new data no longer has it, the engine keys
                 // by its default instead (what an undeclared dataset does) — reported, not refused.
                 string? keyFallback = null;
-                if (DeclaredKeyFieldIsMissing(shadow, dataSetName, teamId, out var declaredKey))
+                if (DeclaredKeyFieldIsMissing(engine, dataSetName, teamId, out var declaredKey))
                     keyFallback = $"The declared key field '{declaredKey}' is not in the new data; documents were keyed by the engine default instead (an 'id' field if present, otherwise auto-generated).";
                 else
-                    ApplyDeclaredKeyField(shadow, dataSetName, teamId);
-                var (carry, summary) = ReconcileFieldConfig(oldConfig, shadow.GetFieldConfiguration());
+                    ApplyDeclaredKeyField(engine, dataSetName, teamId);
+                var (carry, summary) = ReconcileFieldConfig(oldConfig, engine.GetFieldConfiguration());
                 if (oldConfig.Length == 0 && startingRoles != null)
-                    carry = startingRoles(shadow.GetFieldConfiguration());
+                    carry = startingRoles(engine.GetFieldConfiguration());
                 summary = summary with { KeyFieldFallback = keyFallback };
-                ApplyCarry(shadow, carry);
+                ApplyCarry(engine, carry);
 
-                // Reconcile passed → commit for real. The lib's external Load is atomic (clears +
-                // appends in one transaction, rolls back on failure — 590c2c58), and the caller only
-                // swaps this engine in after a successful build, so no in-memory dry-run is needed.
-                shadow.Persistence = new Persistence(SearchDbConnectionString, dataSetName, teamId);
+                // Reconcile passed → commit for real: the engine gets its store. The load's writing
+                // of the store is atomic (clears + appends in one transaction, rolls back on
+                // failure), and the caller only swaps this engine in after a successful build, so
+                // no in-memory dry-run is needed.
+                shadow = new Storage.PersistedEngine(engine, new Persistence(SearchDbConnectionString, dataSetName, teamId));
                 jsonStream.Position = 0;
                 report(new ReplaceProgress(ReplaceStep.Loading, 0));
                 var loadMonitor = new ProcessMonitor();
                 shadow.Load(jsonStream, loadMonitor);
                 WaitReporting(loadMonitor, p => report(new ReplaceProgress(ReplaceStep.Loading, p)));
                 if (!loadMonitor.Succeeded)
-                    throw new InvalidOperationException($"Replace load failed: {loadMonitor.ErrorMessage ?? "unknown error"}", loadMonitor.Exception);
+                    throw new ParseFailedException($"Replace load failed: {loadMonitor.ErrorMessage ?? "unknown error"}",
+                        Services.ParseReport.From(loadMonitor), loadMonitor.Exception);
+                summary = summary with { RepairedRecords = Services.ParseReport.From(loadMonitor).RepairedRecords };
                 // The load committed: the store holds the new documents from here.
                 storeReplaced?.Invoke();
 
@@ -229,9 +235,17 @@ namespace IndxServer.Engine
             }
             catch
             {
-                shadow.Dispose();
+                ((IServerSearchEngine?)shadow ?? engine).Dispose();
                 throw;
             }
+        }
+
+        /// <summary>The engine configuration the dataset was created with, from the store.</summary>
+        private ConfigurationParameters ReplaceConfiguration(string dataSetName, string teamId)
+        {
+            using var read = new Persistence(SearchDbConnectionString, dataSetName, teamId);
+            return ConfigurationFor(read.ReadDataSetConfiguration()
+                ?? throw new InvalidOperationException($"Dataset '{dataSetName}' has no configuration"), dataSetName, teamId);
         }
 
         /// <summary>Blocks until the monitor completes, forwarding its percent as it moves. The lib's
@@ -255,11 +269,11 @@ namespace IndxServer.Engine
         /// Puts the dataset's stored synonym list on <paramref name="engine"/>. A list that will not
         /// parse is logged and skipped, as at startup: a bad list must not fail a Replace.
         /// </summary>
-        private void RestoreSynonyms(SearchEngine engine, string dataSetName, string teamId)
+        private void RestoreSynonyms(Storage.PersistedEngine engine, string dataSetName, string teamId)
         {
             try
             {
-                var stored = engine.Persistence?.ReadSynonyms();
+                var stored = engine.Persistence.ReadSynonyms();
                 if (!string.IsNullOrWhiteSpace(stored))
                     engine.SynonymList = SynonymList.Deserialize(stored);
             }
@@ -269,18 +283,20 @@ namespace IndxServer.Engine
             }
         }
 
+        /// <summary>A new engine for the dataset, without a store: see <see cref="NewPersistedEngine"/>.</summary>
         private SearchEngine NewReplaceEngine(ConfigurationParameters configuration, string dataSetName, string teamId) =>
             new SearchEngine(
                 MakeLogPrefix(teamId, dataSetName),
                 _loggerFactory,
                 configuration,
                 GetLicensePath(),
-                FilterCacheMBFor(dataSetName, teamId))
-            {
-                Persistence = new Persistence(SearchDbConnectionString, dataSetName, teamId)
-            };
+                FilterCacheMBFor(dataSetName, teamId));
 
-        private static void ApplyCarry(SearchEngine engine, FieldProxy[] carry)
+        /// <summary>A new engine for the dataset with its store beside it, on a connection of its own.</summary>
+        private Storage.PersistedEngine NewPersistedEngine(ConfigurationParameters configuration, string dataSetName, string teamId) =>
+            new(NewReplaceEngine(configuration, dataSetName, teamId), new Persistence(SearchDbConnectionString, dataSetName, teamId));
+
+        private static void ApplyCarry(IServerSearchEngine engine, FieldProxy[] carry)
         {
             if (carry.Length == 0) return;
             if (!engine.TrySetFieldConfiguration(carry, out var err))

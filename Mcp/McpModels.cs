@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
@@ -7,9 +8,36 @@ namespace IndxServer.Mcp
     public class McpFilter
     {
         public string Field { get; set; } = "";
+        /// <summary>The value as text. A model often writes true or 7 bare rather than "true" or "7";
+        /// read as a string alone, that failed the whole call with only "An error occurred invoking
+        /// 'search'", which told the agent nothing, so it went on guessing.</summary>
+        [JsonConverter(typeof(ScalarAsTextConverter))]
         public string? Value { get; set; }
         public double? Min { get; set; }
         public double? Max { get; set; }
+    }
+
+    /// <summary>Reads a JSON string, true, false or number as its text (a number as written); writes a string.</summary>
+    public sealed class ScalarAsTextConverter : JsonConverter<string?>
+    {
+        public override bool HandleNull => true;
+
+        public override string? Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options) =>
+            reader.TokenType switch
+            {
+                System.Text.Json.JsonTokenType.String => reader.GetString(),
+                System.Text.Json.JsonTokenType.True => "true",
+                System.Text.Json.JsonTokenType.False => "false",
+                System.Text.Json.JsonTokenType.Number => System.Text.Encoding.UTF8.GetString(reader.HasValueSequence ? reader.ValueSequence.ToArray() : reader.ValueSpan),
+                System.Text.Json.JsonTokenType.Null => null,
+                _ => throw new System.Text.Json.JsonException("A filter value is text, a number, true or false."),
+            };
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, string? value, System.Text.Json.JsonSerializerOptions options)
+        {
+            if (value == null) writer.WriteNullValue();
+            else writer.WriteStringValue(value);
+        }
     }
 
     /// <summary>A dataset the caller can reach, with light status.</summary>

@@ -1,0 +1,6 @@
+/* Its own spacing: the upload flow's classes are scoped to that component. */
+.pe-alert { max-width: 680px; margin-top: 16px; }
+.pe-list { margin: 0; padding-left: 16px; }
+.pe-list li + li { margin-top: 2px; }
+.pe-place { text-decoration: underline dotted; text-underline-offset: 2px; }
+.pe-more { margin: 4px 0 0; color: var(--lv5); }

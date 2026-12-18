@@ -204,6 +204,9 @@ namespace IndxServer.Services
             try
             {
                 if (engine.Status.SystemState != SystemState.Ready) return null;
+                // The engine refuses an empty search with facets when no field is Facetable, and
+                // reports it as its last error: there are no values to read then.
+                if (engine.GetFacetableFieldList().Count == 0) return new Dictionary<string, KeyValuePair<string, int>[]>();
                 var result = engine.Search(new Query("", 1) { EnableFacets = true, TimeOutLimitMilliseconds = 10_000 });
                 return result.Facets;
             }

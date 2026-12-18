@@ -1,6 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using Indx.Api;
-using Indx.Storage;
+using IndxServer.Storage;
 using Microsoft.Data.Sqlite;
 
 namespace IndxServer.Services
@@ -298,19 +298,13 @@ CREATE TABLE IF NOT EXISTS ChangesSeen (
     PRIMARY KEY (TeamId, DataSet, UserId)
 );
 
-CREATE TABLE IF NOT EXISTS SubjectDocumentStats (
-    TeamId      TEXT    NOT NULL,
-    DataSet     TEXT    NOT NULL,
-    Subject     TEXT    NOT NULL,
-    DocumentKey INTEGER NOT NULL,
-    Selects     INTEGER NOT NULL,
-    Converts    INTEGER NOT NULL,
-    LastSeen    INTEGER NOT NULL,
-    PRIMARY KEY (TeamId, DataSet, Subject, DocumentKey)
-);";
+-- A subject's documents are read from the raw rows, within retention. The lifetime table kept
+-- at write time is gone: nothing pruned it, so it outlived both retention and erasure.
+DROP TABLE IF EXISTS SubjectDocumentStats;";
             cmd.ExecuteNonQuery();
             EnsureSearchOrAskSchema(conn);
             EnsureSameNeedSchema(conn);
+            EnsureRelatedSchema(conn);
             // Dev-file guard: adds the two rollup columns to a stats.db created in the days
             // before they existed. They shipped in no release, so this can go after one.
             foreach (var col in new[] { "ClickedSearches", "PositionSum", "Uncovered", "UncoveredChosen" })
@@ -454,12 +448,7 @@ UPDATE SearchEvents SET Superseded = 1 WHERE QueryId IN (
        AND substr(NextText, 1, length(QueryText)) = lower(QueryText))
   AND NOT EXISTS (SELECT 1 FROM SelectEvents x WHERE x.QueryId = SearchEvents.QueryId)";
 
-        /// <summary>
-        /// Writes one batch in one transaction. The subject↔document edge
-        /// (<c>SubjectDocumentStats</c>) is maintained here at write time, not by the rollup:
-        /// lifetime counters upserted from a recomputable rollup would double-count on a re-run,
-        /// and maintained here the daily rollup stays idempotent.
-        /// </summary>
+        /// <summary>Writes one batch in one transaction.</summary>
         public void WriteBatch(
             IReadOnlyList<SearchEventRow> searches,
             IReadOnlyList<SelectEventRow> selects,
@@ -568,8 +557,6 @@ UPDATE SearchEvents SET Superseded = 1 WHERE QueryId IN (
                         unmark.ExecuteNonQuery();
                     }
                 }
-                UpsertSubjectEdges(conn, tx, selects.Where(s => s.Subject != null && s.Counted)
-                    .Select(s => (s.TeamId, s.DataSet, s.Subject!, s.DocumentKey, s.Timestamp, Selects: 1, Converts: 0)));
             }
 
             if (converts.Count > 0)
@@ -602,16 +589,14 @@ UPDATE SearchEvents SET Superseded = 1 WHERE QueryId IN (
                     cnt.Value = e.Counted ? 1 : 0;
                     cmd.ExecuteNonQuery();
                 }
-                UpsertSubjectEdges(conn, tx, converts.Where(c => c.Subject != null && c.Counted)
-                    .Select(c => (c.TeamId, c.DataSet, c.Subject!, c.DocumentKey, c.Timestamp, Selects: 0, Converts: 1)));
             }
 
             tx.Commit();
         }
 
         /// <summary>Whether <paramref name="queryId"/> names a search that was stored but not
-        /// counted. Decided when the event is written, not when it is read: the subject edges are
-        /// maintained here, and an event from a probe must not reach them either. The search is
+        /// counted. Decided when the event is written, not when it is read, so every read (the
+        /// subject's documents among them) sees one Counted flag on the event itself. The search is
         /// always there first - it is queued before its response goes out, so before any click on
         /// it - and a batch inserts its searches ahead of its events.</summary>
         private static bool FromUncountedSearch(SqliteConnection conn, SqliteTransaction tx, string? queryId)
@@ -721,34 +706,6 @@ UPDATE SearchEvents SET Superseded = 1 WHERE QueryId IN (
             return result;
         }
 
-        private static void UpsertSubjectEdges(SqliteConnection conn, SqliteTransaction tx,
-            IEnumerable<(string TeamId, string DataSet, string Subject, long DocumentKey, long Timestamp, int Selects, int Converts)> edges)
-        {
-            using var cmd = conn.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = @"INSERT INTO SubjectDocumentStats
-                (TeamId, DataSet, Subject, DocumentKey, Selects, Converts, LastSeen)
-                VALUES ($team, $ds, $subj, $key, $sel, $conv, $ts)
-                ON CONFLICT(TeamId, DataSet, Subject, DocumentKey) DO UPDATE SET
-                    Selects  = Selects + excluded.Selects,
-                    Converts = Converts + excluded.Converts,
-                    LastSeen = max(LastSeen, excluded.LastSeen)";
-            var team = cmd.Parameters.Add("$team", SqliteType.Text);
-            var ds = cmd.Parameters.Add("$ds", SqliteType.Text);
-            var subj = cmd.Parameters.Add("$subj", SqliteType.Text);
-            var key = cmd.Parameters.Add("$key", SqliteType.Integer);
-            var sel = cmd.Parameters.Add("$sel", SqliteType.Integer);
-            var conv = cmd.Parameters.Add("$conv", SqliteType.Integer);
-            var ts = cmd.Parameters.Add("$ts", SqliteType.Integer);
-            foreach (var e in edges)
-            {
-                team.Value = e.TeamId; ds.Value = e.DataSet; subj.Value = e.Subject;
-                key.Value = e.DocumentKey; sel.Value = e.Selects; conv.Value = e.Converts;
-                ts.Value = e.Timestamp;
-                cmd.ExecuteNonQuery();
-            }
-        }
-
         /// <summary>Unix day number (UTC) for a Unix-millisecond timestamp.</summary>
         public static long DayOf(long unixMs) => unixMs / 86_400_000L;
 
@@ -775,6 +732,7 @@ UNION SELECT TeamId, DataSet FROM DailyDocumentStats WHERE Day = $day
 UNION SELECT TeamId, DataSet FROM DailyFilterStats   WHERE Day = $day
 UNION SELECT TeamId, DataSet FROM AskIntentEvents WHERE Timestamp >= $a AND Timestamp < $b
 UNION SELECT TeamId, DataSet FROM AskEvents       WHERE Timestamp >= $a AND Timestamp < $b
+UNION SELECT TeamId, DataSet FROM RelatedEvents   WHERE Timestamp >= $a AND Timestamp < $b
 UNION SELECT TeamId, DataSet FROM DailyAskStats   WHERE Day = $day";
                 cmd.Parameters.AddWithValue("$a", (day - 1) * 86_400_000L);
                 cmd.Parameters.AddWithValue("$b", (day + 2) * 86_400_000L);
@@ -1242,6 +1200,8 @@ SELECT s.QueryId, s.TeamId, s.DataSet, s.QueryText, s.FilterKey, s.HitCount, s.T
             n += cmd.ExecuteNonQuery();
             cmd.CommandText = @"DELETE FROM AskEvents WHERE Timestamp < $cut;";
             n += cmd.ExecuteNonQuery();
+            cmd.CommandText = @"DELETE FROM RelatedEvents WHERE Timestamp < $cut;";
+            n += cmd.ExecuteNonQuery();
             // The judge's word on two texts ages with the asks: a text asked again is compared again.
             cmd.CommandText = @"DELETE FROM AskNeedLinks WHERE Timestamp < $cut;";
             n += cmd.ExecuteNonQuery();
@@ -1265,9 +1225,9 @@ SELECT s.QueryId, s.TeamId, s.DataSet, s.QueryText, s.FilterKey, s.HitCount, s.T
                 "DailyFilterStats" => "SELECT COUNT(*) FROM DailyFilterStats",
                 "DatasetChanges" => "SELECT COUNT(*) FROM DatasetChanges",
                 "DailyDocumentChanges" => "SELECT COUNT(*) FROM DailyDocumentChanges",
-                "SubjectDocumentStats" => "SELECT COUNT(*) FROM SubjectDocumentStats",
                 "AskIntentEvents" => "SELECT COUNT(*) FROM AskIntentEvents",
                 "AskEvents" => "SELECT COUNT(*) FROM AskEvents",
+                "RelatedEvents" => "SELECT COUNT(*) FROM RelatedEvents",
                 "DailyAskStats" => "SELECT COUNT(*) FROM DailyAskStats",
                 _ => throw new ArgumentException($"Unknown statistics table '{table}'.", nameof(table)),
             };
@@ -1661,14 +1621,21 @@ SELECT c.Source, SUM(CASE WHEN trim(c.QueryText) <> '' THEN 1 ELSE 0 END) AS N F
             return result;
         }
 
-        /// <summary>One subject's top documents, lifetime - the personalization read.</summary>
+        /// <summary>One subject's top documents - the personalization read. Counted from the
+        /// raw rows (counted selects and conversions sent with the subject), so it reaches back as
+        /// far as they are kept and an erasure leaves nothing behind.</summary>
         public List<SubjectDocumentStat> TopForSubject(string teamId, string dataSet, string subject, int limit)
         {
             using var conn = Open();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = @"SELECT DocumentKey, Selects, Converts, LastSeen FROM SubjectDocumentStats
-                WHERE TeamId = $t AND DataSet = $d AND Subject = $s
-                ORDER BY (Selects + Converts) DESC, LastSeen DESC LIMIT $n";
+            cmd.CommandText = @"SELECT DocumentKey, SUM(Sel) AS Selects, SUM(Conv) AS Converts, MAX(Timestamp) AS LastSeen FROM (
+                SELECT DocumentKey, 1 AS Sel, 0 AS Conv, Timestamp FROM SelectEvents
+                 WHERE TeamId = $t AND DataSet = $d AND Subject = $s AND Counted = 1
+                UNION ALL
+                SELECT DocumentKey, 0, 1, Timestamp FROM ConvertEvents
+                 WHERE TeamId = $t AND DataSet = $d AND Subject = $s AND Counted = 1)
+                GROUP BY DocumentKey
+                ORDER BY (Selects + Converts) DESC, LastSeen DESC, DocumentKey LIMIT $n";
             cmd.Parameters.AddWithValue("$t", teamId);
             cmd.Parameters.AddWithValue("$d", dataSet);
             cmd.Parameters.AddWithValue("$s", subject);
@@ -1761,11 +1728,11 @@ SELECT c.Source, SUM(CASE WHEN trim(c.QueryText) <> '' THEN 1 ELSE 0 END) AS N F
                 var eventWhere = source == null
                     ? "TeamId = $t AND DataSet = $d AND Timestamp >= $from AND Timestamp < $to"
                     : $"TeamId = $t AND DataSet = $d AND QueryId IN (SELECT QueryId FROM SearchEvents WHERE {searchWhere})";
-                foreach (var table in new[] { "SearchEvents", "SelectEvents", "ConvertEvents", "AskIntentEvents", "AskEvents" })
+                foreach (var table in new[] { "SearchEvents", "SelectEvents", "ConvertEvents", "AskIntentEvents", "AskEvents", "RelatedEvents" })
                 {
                     // By quarter hour, which every zone's day boundary falls on, then to local days.
                     using var days = Command($"SELECT DISTINCT Timestamp / 900000 FROM {table} WHERE " +
-                                             (table is "SearchEvents" or "AskIntentEvents" or "AskEvents" ? searchWhere : eventWhere));
+                                             (table is "SearchEvents" or "AskIntentEvents" or "AskEvents" or "RelatedEvents" ? searchWhere : eventWhere));
                     using var r = days.ExecuteReader();
                     while (r.Read()) touchedDays.Add(StatisticsDays.DayOf(tz, r.GetInt64(0) * 900_000L));
                 }
@@ -1774,6 +1741,7 @@ SELECT c.Source, SUM(CASE WHEN trim(c.QueryText) <> '' THEN 1 ELSE 0 END) AS N F
                 using (var cmd = Command($"DELETE FROM SearchEvents WHERE {searchWhere}")) searches = cmd.ExecuteNonQuery();
                 using (var cmd = Command($"DELETE FROM AskIntentEvents WHERE {searchWhere}")) cmd.ExecuteNonQuery();
                 using (var cmd = Command($"DELETE FROM AskEvents WHERE {searchWhere}")) cmd.ExecuteNonQuery();
+                using (var cmd = Command($"DELETE FROM RelatedEvents WHERE {searchWhere}")) cmd.ExecuteNonQuery();
                 if (source == null)
                 {
                     // Which questions are one need is read from the asks: what was said of the deleted ones goes with them.
@@ -1818,27 +1786,42 @@ SELECT c.Source, SUM(CASE WHEN trim(c.QueryText) <> '' THEN 1 ELSE 0 END) AS N F
         }
 
         /// <summary>
-        /// The GDPR erasure of one subject within a dataset: the subject-document edge is
-        /// deleted, and the raw rows are anonymised (Subject set to NULL) rather than deleted, so
-        /// the aggregate counts stay true. The daily tables carry no subject.
+        /// The GDPR erasure of one subject: every raw row sent with it, in every dataset of the
+        /// team (the subject is one owner across the team), is deleted, not anonymised: a row
+        /// with its subject cleared still holds its session, its query id, its time to the
+        /// millisecond and its value, which the shop can match to its own records. Rows that
+        /// name one of the subject's searches or asks by query id go with them, sent with the
+        /// subject or not, since the id ties them to it. The daily tables carry no subject and
+        /// are left as they are, so days already rolled keep their totals.
         /// </summary>
-        public int EraseSubject(string teamId, string dataSet, string subject)
+        public int EraseSubject(string teamId, string subject)
         {
             using var conn = Open();
             using var tx = conn.BeginTransaction();
             using var cmd = conn.CreateCommand();
             cmd.Transaction = tx;
             cmd.Parameters.AddWithValue("$t", teamId);
-            cmd.Parameters.AddWithValue("$d", dataSet);
             cmd.Parameters.AddWithValue("$s", subject);
+            // The ids first, since deleting the searches and asks removes what finds them: the
+            // subject's searches, its asks, and the asks made from one of its searches.
+            cmd.CommandText = @"CREATE TEMP TABLE IF NOT EXISTS ErasedIds (Id TEXT PRIMARY KEY);
+                DELETE FROM ErasedIds;
+                INSERT OR IGNORE INTO ErasedIds SELECT QueryId FROM SearchEvents WHERE TeamId = $t AND Subject = $s;
+                INSERT OR IGNORE INTO ErasedIds SELECT AskId FROM AskEvents WHERE TeamId = $t AND Subject = $s;
+                INSERT OR IGNORE INTO ErasedIds SELECT AskId FROM AskEvents
+                 WHERE TeamId = $t AND QueryId IN (SELECT Id FROM ErasedIds);
+                INSERT OR IGNORE INTO ErasedIds SELECT ListId FROM RelatedEvents WHERE TeamId = $t AND Subject = $s;";
+            cmd.ExecuteNonQuery();
             int n = 0;
-            foreach (var table in new[] { "SearchEvents", "SelectEvents", "ConvertEvents", "AskIntentEvents", "AskEvents" })
+            foreach (var (table, id) in new[] {
+                ("SearchEvents", "QueryId"), ("SelectEvents", "QueryId"), ("ConvertEvents", "QueryId"),
+                ("AskIntentEvents", "QueryId"), ("AskEvents", "AskId"), ("RelatedEvents", "ListId") })
             {
-                cmd.CommandText = $"UPDATE {table} SET Subject = NULL WHERE TeamId = $t AND DataSet = $d AND Subject = $s";
+                cmd.CommandText = $"DELETE FROM {table} WHERE TeamId = $t AND (Subject = $s OR {id} IN (SELECT Id FROM ErasedIds))";
                 n += cmd.ExecuteNonQuery();
             }
-            cmd.CommandText = "DELETE FROM SubjectDocumentStats WHERE TeamId = $t AND DataSet = $d AND Subject = $s";
-            n += cmd.ExecuteNonQuery();
+            cmd.CommandText = "DELETE FROM ErasedIds";
+            cmd.ExecuteNonQuery();
             tx.Commit();
             return n;
         }
@@ -1906,11 +1889,13 @@ SELECT c.Source, SUM(CASE WHEN trim(c.QueryText) <> '' THEN 1 ELSE 0 END) AS N F
 
         private static readonly string[] AllTables =
             ["SearchEvents", "SelectEvents", "ConvertEvents",
-             "DailyQueryStats", "DailyDocumentStats", "DailyFilterStats", "SubjectDocumentStats",
+             "DailyQueryStats", "DailyDocumentStats", "DailyFilterStats",
              // Deleting the statistics deletes their explanation too: starting the numbers over
              // starts the history of what moved them over (decided 1 Oct 2026).
              "DatasetChanges", "DailyDocumentChanges",
              "AskIntentEvents", "AskEvents", "DailyAskStats", "AskBudgetDays", "AskNeedLinks", "AskNeedTexts", "AskNeedDenied",
+             // Related lists (more like this, similar) and what was opened from them.
+             "RelatedEvents",
              // Who has seen which changes goes with the changes.
              "ChangesSeen"];
 

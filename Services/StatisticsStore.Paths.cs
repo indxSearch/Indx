@@ -172,10 +172,10 @@ namespace IndxServer.Services
         /// are known, else "speed (range)".</summary>
         /// <summary>The operands a search narrowed by, read with the library's reader (FilterKeyReader;
         /// until 6.0 FilterKeyOperands): a value with its value, a range with an empty one; a negated
-        /// operand, a position or a custom filter is no choice of a value and is left out.</summary>
+        /// operand or a position is no choice of a value and is left out.</summary>
         private static IEnumerable<(string Field, string Value)> Chosen(string key) =>
             FilterKeyReader.Operands(key)
-                .Where(o => !o.Negated && o.Kind is not (FilterOperandKind.Position or FilterOperandKind.Custom))
+                .Where(o => !o.Negated && o.Kind is not FilterOperandKind.Position)
                 .Select(o => (o.Field, o.Value));
 
         /// <summary>The ranges a search narrowed by, with their limits, lower first.</summary>

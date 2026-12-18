@@ -28,7 +28,7 @@ namespace IndxServer.Services
         SystemStatus? GetState(string dataSetName, string teamId);
         IndxServerInternalApi.KeepAliveInfo GetKeepAliveInfo(string dataSetName, string teamId);
         bool SetKeepAliveHrs(string dataSetName, string teamId, int keepAliveHrs);
-        IServerSearchEngine? FindSearchEngine(string dataSetName, string teamId);
+        Storage.PersistedEngine? FindSearchEngine(string dataSetName, string teamId);
         void DisposeDataSetInstance(string dataSetName, string teamId);
         /// <summary>The server's sleep: Unload on a Ready engine, Dispose as the fallback.</summary>
         void SleepDataSetInstance(string dataSetName, string teamId);
@@ -100,7 +100,7 @@ namespace IndxServer.Services
         // on every status refresh, and a team's list once per dataset per load (Nov 2026).
         public IndxServerInternalApi.KeepAliveInfo GetKeepAliveInfo(string d, string t) => DatasetRecordCounts.KeepAlive(d, t);
         public bool SetKeepAliveHrs(string d, string t, int hrs) => M.SetKeepAliveHrs(d, t, hrs);
-        public IServerSearchEngine? FindSearchEngine(string d, string t) => M.FindSearchEngine(d, t);
+        public Storage.PersistedEngine? FindSearchEngine(string d, string t) => M.FindSearchEngine(d, t);
         public bool DeleteDataSet(string d, string t) => M.DeleteDataSet(d, t);
         public void DisposeDataSetInstance(string d, string t) => M.DisposeDataSetInstance(d, t);
         public void SleepDataSetInstance(string d, string t) => M.SleepDataSetInstance(d, t);

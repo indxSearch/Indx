@@ -24,6 +24,12 @@ namespace IndxServer.Services.SearchOrAsk
         /// <summary>The sentence or two the judge reads about the site. Null: a sentence naming the dataset.</summary>
         public string? SiteDescription { get; set; }
 
+        /// <summary>The dataset's vector field (one marked Embeddable) that a page's vector belongs to
+        /// (experimental). A page that embeds what the visitor types sends that vector with intent and
+        /// ask; with this set, the judge's search and the answer's sources merge the text with the
+        /// nearest by vector (SearchOrAskHybrid). Null: a vector sent is not used.</summary>
+        public string? VectorField { get; set; }
+
         /// <summary>What the judge sees of each result. Null: chosen from the field configuration.</summary>
         public string? TitleField { get; set; }
         public List<string>? SectionFields { get; set; }

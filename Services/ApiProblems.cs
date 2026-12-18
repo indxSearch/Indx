@@ -157,6 +157,32 @@ namespace IndxServer.Services
         public static ObjectResult LoadFailed(string detail) =>
             Problem(StatusCodes.Status400BadRequest, "loadFailed", "Load failed", detail);
 
+        /// <summary>
+        /// A failed analyze, load or replace with the parser's word on the file: the same problem
+        /// as <see cref="LoadFailed(string)"/>, the detail followed by where the first record that
+        /// could not be read is, and in extensions the errors with their places (see
+        /// <see cref="ParseReport"/>): <c>unrecoverableErrors</c>, <c>recoverableErrors</c>, their
+        /// counts and <c>repairedRecords</c>.
+        /// </summary>
+        public static ObjectResult LoadFailed(string detail, ParseReport report) =>
+            WithReport(LoadFailed(WithFirstFault(detail, report)), report);
+
+        /// <summary>As <see cref="InvalidArgument"/>, with the parser's word on the file.</summary>
+        public static ObjectResult InvalidArgument(string detail, ParseReport report) =>
+            WithReport(InvalidArgument(WithFirstFault(detail, report)), report);
+
+        private static string WithFirstFault(string detail, ParseReport report) =>
+            report.FirstFaultSentence() is { } sentence && !detail.Contains(sentence, StringComparison.Ordinal)
+                ? $"{detail} {sentence}"
+                : detail;
+
+        private static ObjectResult WithReport(ObjectResult result, ParseReport report)
+        {
+            if (!report.IsEmpty)
+                report.AddTo((ProblemDetails)result.Value!);
+            return result;
+        }
+
         public static ObjectResult OperationFailed(string detail) =>
             Problem(StatusCodes.Status400BadRequest, "operationFailed", "Operation failed", detail);
 

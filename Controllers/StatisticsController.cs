@@ -151,6 +151,32 @@ namespace IndxServer.Controllers
                 .Select(d => d with { Label = label(d.DocumentKey) }).ToArray();
         }
 
+        /// <summary>Related lists in the window (experimental): per kind (<c>moreLikeThis</c>,
+        /// <c>similar</c>) how many were shown, how many had a record opened from them, the opens,
+        /// their average position and the conversions; and the pairs most often opened, the record a
+        /// list was for and the record opened from it, with their titles. From the raw rows (90 days
+        /// by default).</summary>
+        [KeyAccess(ApiKeyLevel.Read)]
+        [HttpGet(DataSetRoute + "/statistics/related")]
+        public ActionResult<RelatedStatisticsResponse> Related(string teamName, string dataSetName, int days = 30,
+            int limit = 20, string? kind = null, string? source = null)
+        {
+            var ctx = ResolveTeam(teamName, out var error);
+            if (ctx == null) return error!;
+            if (Disabled(out var off)) return off!;
+            var (fromDay, toDay) = Window(ctx.OwnerKey, dataSetName, days);
+            var label = Labels(ctx.OwnerKey, dataSetName);
+            var kinds = statistics.Store!.RelatedKinds(ctx.OwnerKey, dataSetName, fromDay, toDay, Source(source))
+                .Select(k => new RelatedKindResponse(k.Kind, k.Lists, k.ListsOpened, k.Opens, k.Converts,
+                    Rate(k.ListsOpened, k.Lists), Rate(k.PositionSum, k.Opens)))
+                .ToArray();
+            var pairs = statistics.Store!.RelatedPairs(ctx.OwnerKey, dataSetName, fromDay, toDay, Math.Clamp(limit, 1, 1000),
+                    string.IsNullOrWhiteSpace(kind) ? null : kind.Trim(), Source(source))
+                .Select(p => p with { SourceLabel = label(p.SourceKey), OpenedLabel = label(p.OpenedKey) })
+                .ToArray();
+            return new RelatedStatisticsResponse(kinds, pairs);
+        }
+
         /// <summary>The surfaces searches came from in the window, most searched first: each
         /// <c>?source=</c> with its searches, counted as the overview counts them, and a row with
         /// a null source for the searches that named none. From the raw rows (90 days by default).</summary>
@@ -165,8 +191,9 @@ namespace IndxServer.Controllers
             return statistics.Store!.Sources(ctx.OwnerKey, dataSetName, fromDay, toDay).ToArray();
         }
 
-        /// <summary>One subject's lifetime top documents — the personalization read
-        /// ("top 10 per user"). The subject is whatever the customer sent on the events.</summary>
+        /// <summary>One subject's top documents — the personalization read ("top 10 per user"),
+        /// from the raw rows, so as far back as they are kept. The subject is whatever the customer
+        /// sent on the events.</summary>
         [KeyAccess(ApiKeyLevel.Read)]
         [HttpGet(DataSetRoute + "/statistics/subjects/{subject}")]
         public ActionResult<SubjectDocumentStat[]> Subject(string teamName, string dataSetName,
@@ -298,17 +325,21 @@ namespace IndxServer.Controllers
             return true;
         }
 
-        /// <summary>The GDPR erasure of one subject: the subject↔document edge is deleted and the
-        /// raw rows are anonymised, so aggregate counts stay true while nothing ties them to the
-        /// subject any more.</summary>
+        /// <summary>The GDPR erasure of one subject, in every dataset of the team: the raw rows
+        /// sent with it, and those naming its searches, are deleted, not anonymised. Days already
+        /// rolled into the daily totals keep them; those carry no subject. A key limited to some
+        /// datasets cannot make it, since it reaches them all.</summary>
         [KeyAccess(ApiKeyLevel.Full)]
-        [HttpDelete(DataSetRoute + "/statistics/subjects/{subject}")]
-        public IActionResult EraseSubject(string teamName, string dataSetName, string subject)
+        [HttpDelete("teams/{teamName}/statistics/subjects/{subject}")]
+        public IActionResult EraseSubject(string teamName, string subject)
         {
             var ctx = ResolveTeam(teamName, out var error, admin: true);
             if (ctx == null) return error!;
+            if (ApiKeyScope.For(HttpContext) is { Datasets: not null })
+                return ApiProblems.Problem(StatusCodes.Status403Forbidden, "insufficientKeyScope", "API key scope too narrow",
+                    "Erasing a subject reaches every dataset of the team. A key limited to some datasets cannot make it.");
             if (Disabled(out var off)) return off!;
-            statistics.Store!.EraseSubject(ctx.OwnerKey, dataSetName, subject);
+            statistics.Store!.EraseSubject(ctx.OwnerKey, subject);
             return NoContent();
         }
 

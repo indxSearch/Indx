@@ -1,4 +1,4 @@
-using Indx.Storage;
+using IndxServer.Storage;
 using IndxServer.Components.Account.Pages;
 using IndxServer.Components.Account.Pages.Manage;
 using IndxServer.Data;

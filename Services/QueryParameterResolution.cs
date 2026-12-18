@@ -67,6 +67,7 @@ namespace IndxServer.Services
             Note(rr?.LongFieldWeightFloor != null, dr?.LongFieldWeightFloor != null, "ranking.longFieldWeightFloor");
             Note(rr?.WholeQueryFloor != null, dr?.WholeQueryFloor != null, "ranking.wholeQueryFloor");
             Note(rr?.HeaviestFieldFirst != null, dr?.HeaviestFieldFirst != null, "ranking.heaviestFieldFirst");
+            Note(rr?.TieBreak != null, dr?.TieBreak != null, "ranking.tieBreak");
 
             return new Resolved(
                 request.Mode ?? dataset?.Mode ?? SearchMode.EditDistance,
@@ -115,6 +116,8 @@ namespace IndxServer.Services
                     LongFieldWeightFloor = e.Ranking.LongFieldWeightFloor,
                     WholeQueryFloor = e.Ranking.WholeQueryFloor,
                     HeaviestFieldFirst = e.Ranking.HeaviestFieldFirst,
+                    // Read against the dataset's fields at the search, so the dataset's as it is.
+                    TieBreak = dataset?.Ranking?.TieBreak,
                 },
             };
         }
@@ -166,6 +169,8 @@ namespace IndxServer.Services
                     return "ranking.longFieldWeightFloor must be between 0 and 1.";
                 if (r.LongFieldFrom is < 0)
                     return "ranking.longFieldFrom cannot be negative.";
+                if (r.TieBreak is { } t && !string.IsNullOrEmpty(t.Field) && !string.IsNullOrEmpty(t.Position))
+                    return "ranking.tieBreak takes a field or a position, not both.";
             }
             return null;
         }

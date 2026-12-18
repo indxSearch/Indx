@@ -47,7 +47,7 @@ namespace IndxServer.Engine
         /// nothing for a dataset without a vector field.</summary>
         internal void SaveEmbeddingsForSleep(IServerSearchEngine? engine, string dataSetName, string teamId)
         {
-            if (engine is not SearchEngine concrete || concrete.IsDisposed
+            if (Storage.PersistedEngine.Concrete(engine) is not { } concrete || concrete.IsDisposed
                 || concrete.Status.SystemState != SystemState.Ready || concrete.EmbeddingFields.Count == 0)
                 return;
             try
@@ -73,7 +73,7 @@ namespace IndxServer.Engine
         /// load from the store that follows. Called just before every such load.</summary>
         internal void UseSavedEmbeddings(IServerSearchEngine? engine, string dataSetName, string teamId)
         {
-            if (engine is not SearchEngine concrete)
+            if (Storage.PersistedEngine.Concrete(engine) is not { } concrete)
                 return;
             try
             {

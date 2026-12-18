@@ -1,5 +1,5 @@
 ﻿using Indx.Api;
-using Indx.Storage;
+using IndxServer.Storage;
 using Indx.Utilities;
 using Microsoft.Extensions.Logging;
 using System;
@@ -15,7 +15,7 @@ namespace IndxServer.Engine
     ///
     /// When a heavy mutation arrives on a dataset that is in <see cref="SystemState.Ready"/>,
     /// we build a fresh SearchEngine that shares the active instance's persistence, replay
-    /// the document state via <see cref="IServerSearchEngine.LoadFromDatabaseSync"/>, apply
+    /// the document state via <see cref="IndxServer.Storage.PersistedEngine.LoadFromDatabaseSync"/>, apply
     /// the caller's mutation, re-index, and swap the new engine into the dictionary under
     /// <c>_dictionaryLock</c>. The previous engine is queued for disposal once its in-flight
     /// searches have drained (best-effort with a grace timeout).
@@ -79,7 +79,7 @@ namespace IndxServer.Engine
         /// retired engine, acknowledged and not in the live index. Throws
         /// <see cref="KeyNotFoundException"/> when the dataset is gone.</para>
         /// </summary>
-        internal T RunSmallWrite<T>(string dataSetName, string teamId, Func<IServerSearchEngine, T> write)
+        internal T RunSmallWrite<T>(string dataSetName, string teamId, Func<Storage.PersistedEngine, T> write)
         {
             var key = MakeKey(dataSetName, teamId);
             lock (WriteGate(key))
@@ -97,7 +97,7 @@ namespace IndxServer.Engine
         /// <see cref="DatasetAsleepException"/> while the dataset sleeps with records in the store
         /// (<see cref="RefuseDocumentsWhileAsleep"/>).
         /// </summary>
-        internal T RunSmallDocumentWrite<T>(string dataSetName, string teamId, Func<IServerSearchEngine, T> write) =>
+        internal T RunSmallDocumentWrite<T>(string dataSetName, string teamId, Func<Storage.PersistedEngine, T> write) =>
             RunSmallWrite(dataSetName, teamId, live =>
             {
                 RefuseDocumentsWhileAsleep(live, dataSetName);
@@ -106,7 +106,7 @@ namespace IndxServer.Engine
 
         /// <summary>True for an engine that is unloaded while its dataset has records in the store:
         /// hibernated and not woken by the server (keep-alive Off), or a wake that failed.</summary>
-        internal static bool IsAsleepWithRecords(IServerSearchEngine engine) =>
+        internal static bool IsAsleepWithRecords(Storage.PersistedEngine engine) =>
             engine.Status.SystemState == SystemState.Created && (engine.Persistence?.NumberOfJsonRecords() ?? 0) > 0;
 
         /// <summary>
@@ -118,7 +118,7 @@ namespace IndxServer.Engine
         /// whole dataset and was answered as a success. The load-on-insert is for a dataset with
         /// nothing stored.
         /// </summary>
-        private static void RefuseDocumentsWhileAsleep(IServerSearchEngine engine, string dataSetName)
+        private static void RefuseDocumentsWhileAsleep(Storage.PersistedEngine engine, string dataSetName)
         {
             if (IsAsleepWithRecords(engine))
                 throw new DatasetAsleepException(dataSetName, engine.Persistence!.NumberOfJsonRecords());
@@ -164,13 +164,13 @@ namespace IndxServer.Engine
             var key = MakeKey(dataSetName, teamId);
             ClaimShadowBuild(key, dataSetName);
 
-            SearchEngine? shadow = null;
+            Storage.PersistedEngine? shadow = null;
             string? failure = null;
             SearchEngineInstance? container = null;
             bool storeTouched = false;
             try
             {
-                IServerSearchEngine original;
+                Storage.PersistedEngine original;
                 lock (_dictionaryLock)
                 {
                     if (!_instances.TryGetValue(key, out var found) || found?.theInstance == null)
@@ -197,7 +197,7 @@ namespace IndxServer.Engine
                 // Atomic swap. The container reference returned by FindInstance keeps any
                 // already-routed searches pointing at the same SearchEngineInstance; only
                 // the inner theInstance pointer flips.
-                IServerSearchEngine? swappedOut;
+                Storage.PersistedEngine? swappedOut;
                 swappedOut = SwapIn(container, shadow, key, dataSetName);
                 shadow = null; // ownership transferred to the container
 
@@ -254,7 +254,7 @@ namespace IndxServer.Engine
             string teamId,
             Func<IServerSearchEngine, TResult> mutation)
         {
-            IServerSearchEngine? matcher = FindSearchEngine(dataSetName, teamId);
+            Storage.PersistedEngine? matcher = FindSearchEngine(dataSetName, teamId);
             if (matcher == null)
                 throw new KeyNotFoundException($"non existing dataset name: {dataSetName}");
 
@@ -340,14 +340,14 @@ namespace IndxServer.Engine
             var monitor = new ProcessMonitor();
             _shadowMonitors[key] = monitor;
 
-            SearchEngine? shadow = null;
+            Storage.PersistedEngine? shadow = null;
             string? failure = null;
             try
             {
                 ShadowBuildStarting?.Invoke(dataSetName);
 
                 SearchEngineInstance container;
-                IServerSearchEngine original;
+                Storage.PersistedEngine original;
                 lock (_dictionaryLock)
                 {
                     if (!_instances.TryGetValue(key, out var found) || found?.theInstance == null)
@@ -364,7 +364,7 @@ namespace IndxServer.Engine
                     throw new InvalidOperationException(
                         $"Shadow indexing failed: {monitor.ErrorMessage ?? "unknown error"}", monitor.Exception);
 
-                IServerSearchEngine? swappedOut;
+                Storage.PersistedEngine? swappedOut;
                 var live = shadow;
                 swappedOut = SwapIn(container, shadow, key, dataSetName);
                 // The container owns it from here. Given up before anything that can throw: until
@@ -555,7 +555,7 @@ namespace IndxServer.Engine
             var monitor = new ProcessMonitor();
             _shadowMonitors[key] = monitor;
 
-            SearchEngine? shadow = null;
+            Storage.PersistedEngine? shadow = null;
             string? failure = null;
             string? fieldsBefore = null;
             try
@@ -575,7 +575,7 @@ namespace IndxServer.Engine
                     configuration = ConfigurationFor(cfg.ReadDataSetConfiguration()
                         ?? throw new InvalidOperationException($"Dataset '{dataSetName}' has no configuration"), dataSetName, teamId);
 
-                shadow = NewReplaceEngine(configuration, dataSetName, teamId);
+                shadow = NewPersistedEngine(configuration, dataSetName, teamId);
                 if (!shadow.LoadDocumentFieldsFromDb(out var fieldsError))
                     throw new InvalidOperationException(fieldsError);
 
@@ -667,7 +667,7 @@ namespace IndxServer.Engine
         /// swapped into an instance nothing would find or dispose again: the build now fails
         /// there, and its engine is disposed as any abandoned shadow is.
         /// </summary>
-        private IServerSearchEngine? SwapIn(SearchEngineInstance container, SearchEngine shadow, string key, string dataSetName)
+        private Storage.PersistedEngine? SwapIn(SearchEngineInstance container, Storage.PersistedEngine shadow, string key, string dataSetName)
         {
             lock (_dictionaryLock)
             {
@@ -742,7 +742,7 @@ namespace IndxServer.Engine
         /// restores it. A failure is logged and the swap stands: the engine serves with the new
         /// configuration, and the store keeps the old one until the next save.
         /// </summary>
-        private void SaveFieldsOfTheSwappedIn(IServerSearchEngine live, string dataSetName, string teamId)
+        private void SaveFieldsOfTheSwappedIn(Storage.PersistedEngine live, string dataSetName, string teamId)
         {
             try
             {
@@ -784,34 +784,32 @@ namespace IndxServer.Engine
             => _shadowMonitors.TryGetValue(MakeKey(dataSetName, teamId), out var m) ? m.ProgressPercent : 0;
 
         /// <summary>
-        /// Builds a shadow SearchEngine from the original's live in-memory state via
-        /// <see cref="SearchEngine.CreateInMemoryClone"/>, then attaches a fresh
-        /// SQLite connection so mutations applied to the shadow persist independently.
-        /// No SQLite roundtrip is involved in copying the document set — only the
-        /// subsequent mutation writes.
+        /// Builds a shadow engine from the original's live in-memory state via
+        /// <see cref="SearchEngine.CreateInMemoryClone"/>, with a fresh SQLite connection of its
+        /// own beside it (<see cref="Storage.PersistedEngine"/>), so mutations applied to the
+        /// shadow persist independently. No SQLite roundtrip is involved in copying the document
+        /// set — only the subsequent mutation writes.
         /// </summary>
-        private SearchEngine BuildShadowFrom(
+        private Storage.PersistedEngine BuildShadowFrom(
             IServerSearchEngine original,
             string dataSetName,
             string teamId,
             FieldProxy[]? fieldOverrides = null,
             ProcessMonitor? monitor = null)
         {
-            if (original is not SearchEngine concreteOriginal)
-                throw new InvalidOperationException(
+            var concreteOriginal = Storage.PersistedEngine.Concrete(original)
+                ?? throw new InvalidOperationException(
                     $"Cannot build shadow for '{dataSetName}': original is not a SearchEngine instance");
 
-            var shadow = concreteOriginal.CreateInMemoryClone(monitor: monitor, fieldOverrides: fieldOverrides);
+            var clone = concreteOriginal.CreateInMemoryClone(monitor: monitor, fieldOverrides: fieldOverrides);
 
-            // Attach a fresh Persistence pointing at the same SQLite file. SQLite supports
-            // multiple connections; the original's persistence is left alone so disposing
-            // the original after the swap does not break the shadow.
-            shadow.Persistence = new Persistence(SearchDbConnectionString, dataSetName, teamId);
-
-            return shadow;
+            // A fresh connection to the same SQLite file. SQLite supports multiple connections;
+            // the original's store is left alone so disposing the original after the swap does
+            // not break the shadow.
+            return new Storage.PersistedEngine(clone, new Persistence(SearchDbConnectionString, dataSetName, teamId));
         }
 
-        private void RunIndex(SearchEngine shadow, string key, string phase)
+        private void RunIndex(Storage.PersistedEngine shadow, string key, string phase)
         {
             var monitor = new ProcessMonitor();
             _shadowMonitors[key] = monitor;

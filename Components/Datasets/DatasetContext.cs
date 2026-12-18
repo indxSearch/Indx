@@ -95,7 +95,7 @@ namespace IndxServer.Components.Datasets
             }
         }
 
-        public IServerSearchEngine? FindEngine() => Engines.FindSearchEngine(Name, TeamId);
+        public IndxServer.Storage.PersistedEngine? FindEngine() => Engines.FindSearchEngine(Name, TeamId);
 
         /// <summary>
         /// Clears the engine's last error message — on a Ready dataset, the last call the engine
@@ -190,6 +190,7 @@ namespace IndxServer.Components.Datasets
                     if ((o.Sortable ?? false) != (e.Sortable ?? false)) return true;
                     if ((o.PatternMatching ?? false) != (e.PatternMatching ?? false)) return true;
                     if ((o.Embeddable ?? false) != (e.Embeddable ?? false)) return true;
+                    if ((o.PositionName ?? "") != (e.PositionName ?? "") || o.Coordinate != e.Coordinate) return true;
                     if (o.Weight != e.Weight) return true;
                     if (o.BM25b != e.BM25b) return true;
                     if (o.BM25k1 != e.BM25k1) return true;
@@ -232,6 +233,15 @@ namespace IndxServer.Components.Datasets
             IndexSizes = f.IndexSizes is { } sizes ? (int[])sizes.Clone() : null,
             NumberOfStartCharacters = f.NumberOfStartCharacters,
             NumberOfStopCharacters = f.NumberOfStopCharacters,
+            // The position the field holds a part of (10-11 Dec 2026): ticked in the field table
+            // (Position, with the advanced columns), and what the engine found (format, order,
+            // system) carried, so a save sends it back as it is.
+            PositionName = f.PositionName,
+            Coordinate = f.Coordinate,
+            PositionFormat = f.PositionFormat,
+            CoordinateOrder = f.CoordinateOrder,
+            CoordinateSystem = f.CoordinateSystem,
+            KeepZero = f.KeepZero,
             // A searched field's profile values (Nov 2026): carried so the profile shown is the
             // engine's, and a save sends them back.
             Tolerance = f.Tolerance,
@@ -295,6 +305,21 @@ namespace IndxServer.Components.Datasets
         /// <summary>What Load left out for the same reason, the sum first, then one line per field
         /// with its count. Null when nothing was left out.</summary>
         public List<string>? LoadWarnings { get; set; }
+
+        /// <summary>The parser's word on the uploaded file from the last analyze or load: the
+        /// records it could not read, or repaired, with their places. Null when it had none.</summary>
+        public IndxServer.Services.ParseReport? ParseReport { get; set; }
+
+        /// <summary>Which step <see cref="ParseReport"/> is from: "Analyze" or "Load".</summary>
+        public string ParseReportOperation { get; set; } = "Load";
+
+        /// <summary>Keeps the report when it holds a record with a place, else clears it.</summary>
+        public void SetParseReport(IndxServer.Services.ParseReport? report, string operation)
+        {
+            bool placed = report != null && report.UnrecoverableErrors.Concat(report.RecoverableErrors).Any(e => e.ParseError != null);
+            ParseReport = placed ? report : null;
+            ParseReportOperation = operation;
+        }
 
         /// <summary>The RecoverableErrors of one operation as lines: the sum (the last entry, written
         /// without a count) first, then each field with its count.</summary>

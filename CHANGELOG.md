@@ -3,16 +3,109 @@
 All notable changes to the Indx server. The top section is the release notes for the next
 GitHub release: copy it as-is.
 
-Versions: the server has its own line (2.x). It bundles the Indx core library (`IndxSearchLib`,
-5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0) and serves the HTTP API contract `v2.0`, the name of its
+Versions: the server has its own line (2.x). It bundles the Indx core library (
+5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0, 6.1.0 from 2.1.0) and serves the HTTP API contract `v2.0`, the name of its
 OpenAPI document (`/swagger/v2.0/swagger.json`; `v2.0-beta` through the betas). A server patch can pick up a newer core
 without changing the HTTP contract.
 
-## [Unreleased]
+## [2.1.0] - 2026-12-18
+
+Indx 2.1, on Indx 6.1. Places as a field role with sorting by distance, a sort your visitors pick
+that keeps to relevance where it should, more like this, and hybrid search on the ordinary search
+route. Three changes in the API need a look before upgrading (see Changed): `sortBy` now means the
+visitor's sort, who searches is sent in the body, and erasing a visitor's data has moved to the team.
+Back up the data folder first: a dataset saved by 2.1 is not read by 2.0.
+
+**Indx 6.1 underneath.** The engine is now native code: datasets load two to four times faster and
+searches answer sooner, on Windows, Linux and macOS (Intel and Apple).
+
+**Upgrading from 2.0: get a 6.1 licence.** 2.1 reads the new licence format from license.indx.co. A
+server with a licence token set in its settings fetches it by itself on start. Otherwise download
+the licence for Indx 6.1 from license.indx.co and put it in `IndxData/`. Without it, each dataset
+holds at most 100,000 records.
+
+### Added
+
+- **Places as a field role.** Mark a field as a position and Indx reads it as a place on the map: a
+  text such as `59.91,10.75`, a WKT `POINT`, a GeoJSON pair of numbers, or two number fields for
+  latitude and longitude, wherever they sit in the record. The format and the order of the two
+  numbers are found from your data; positions in UTM (EUREF89 zones 32, 33 and 35) are read too. Set
+  it in Field configuration with the new Position column, or over HTTP with `positionName` and
+  `coordinate` in `fields/configuration`. A record without a position is simply left out of position
+  filters.
+- **Sort by distance.** `"sort": { "position": "location", "latitude": 59.91, "longitude": 10.75 }`
+  orders the results nearest first, with records that have no position last. `precisionMeter` takes
+  the distances in steps (every 500 m, say), so records equally near are ordered by relevance.
+- **A sort your visitors pick, and a tie-break you set.** `sort` (or the short form `sortBy` and
+  `sortAscending`) orders every record found by the field or the distance, then by relevance, and
+  page 2 carries on where page 1 ended. `ranking.tieBreak` is the owner's sort: it orders records
+  only among those equally relevant, so the best matches stay on top. Set a tie-break on the
+  dataset and it applies to every search; a search sends `"tieBreak": {}` to turn it off.
+- **More like this.** `POST more-like-this` with a record's key gives the records that look most
+  like it: its most distinctive words, and the values it shares with them, a rare value counting
+  more. The answer says which words and fields it used, and comes with the documents. For "more of
+  this" on a hit, or alternatives on a product page (experimental).
+- **Similar items.** `POST similar` gives the records nearest a record by meaning, from the vector it
+  already has, so no embedding is made (experimental).
+- **Recommendation picks in Statistics.** Lists from more like this and similar items are recorded
+  with the record they were for. Statistics shows how often they are opened, from which position,
+  and what they lead to, and `GET statistics/related` gives the same over HTTP.
+- **Hybrid search that keeps exact matches on top.** Send the text's vector with an ordinary
+  `search` (or a search in `search/multi`), and it searches by text and meaning together: the
+  records that hold every word first and the closest matches by meaning below them, so a name typed
+  right, or with a typo, is never pushed down. `"merge": "mixed"` weaves the two lists together
+  instead, for descriptions and questions. The answer is a search's, with documents, count, facets
+  and paging, and filters and facet selections apply to the matches by meaning too. A record found
+  by meaning alone is marked `source: "Vector"`. Nothing else to set when the dataset has one
+  Embeddable field. `search/hybrid` takes the same `merge`; without one it answers as before.
+- **A wider vector search when you want more of the true nearest.** `search/vector` takes
+  `searchWidth`: how many candidates the search keeps in view. The default, 50, is fast; 200 finds
+  more of the closest matches for a fraction of a millisecond more.
+- **Search or ask reads the hybrid list.** `intent` and `ask` take the page's vector and `merge`, so
+  the question is judged, and answered, from the same list the visitor sees (experimental).
+- **A file that will not load says where.** When `analyze`, `load` or `replace` meets a record it
+  cannot read, the `400` names the record, the line and byte inside it, the kind of fault and a
+  short excerpt of the text around it, beside the `title`, `detail` and `code` it always had. The
+  console shows the same after an upload or a replace, with the text on hover.
+- **Repaired records are counted.** Indx repairs a comma before a closing bracket, or a raw control
+  character inside a text, and reads the record. A successful `analyze`, `load` or `replace` now says
+  how many records it repaired, in the `Indx-Repaired-Records` header, and `replace` also as
+  `repairedRecords`.
+
+### Changed
+
+- **`sortBy` is the visitor's sort.** In 2.0 a `sortBy` ordered records only among those equally
+  relevant. Now it orders everything found by the field, which is what a sort menu means. For the
+  2.0 behaviour, send the same field as `ranking.tieBreak`.
+- **Who searches goes in the body.** Send `"subject"` in the search's body; `?subject=` on the
+  search routes is no longer read, since an address ends up in access logs that no retention or
+  erasure reaches. Selects and conversions take `subject` in their body as before.
+- **Erasing a visitor's data covers the whole team.**
+  `DELETE /api/teams/{team}/statistics/subjects/{subject}` deletes everything sent with the visitor
+  in every dataset of the team, and replaces the dataset's route. A visitor's top documents
+  (`statistics/subjects/{subject}`) are counted from the events kept, so they follow your retention.
+- **Dependencies updated** to their latest patch releases.
+
+### Fixed
+
+- **A licence from license.indx.co for Indx 6.1 is fetched and used.** The server asks the portal
+  for the licence format its engine reads, and when its data folder holds an older licence beside
+  a new one, it uses the new one.
+- **A dataset keyed by a field other than `id` keeps its key** when it is loaded back from the
+  server's store: after a restart, when it wakes from sleep, or when it is loaded again after idle.
+- **An object's latitude and longitude ticked as a position in the field table** makes both fields
+  readable by the search, so a sort or filter by it works without further settings.
+- **MCP search takes a filter value written as `true` or a number.** It was refused; it is read as
+  text.
+- **Search or ask's agent always writes its answer** when it shows its picks. The answer could go
+  missing, and a short summary appear in its place.
+- **`analyze/text` reads the whole file.** When a later record did not parse, it read only the first
+  one: the fault went unseen and fields that the first record lacked were missed. It now reads the
+  file as `analyze` does and gives the same answer.
 
 ## [2.0.1] - 2026-12-03
 
-Small improvements to the console, on IndxSearchLib 6.0.0 as 2.0.0 is. The API and your data are
+Small improvements to the console, on Indx 6.0.0 as 2.0.0 is. The API and your data are
 unchanged: upgrading from 2.0.0 needs nothing but the new version.
 
 ### Changed
@@ -32,7 +125,7 @@ unchanged: upgrading from 2.0.0 needs nothing but the new version.
 
 ## [2.0.0] - 2026-12-01
 
-Indx 2.0, on IndxSearchLib 6.0.0. Filter panels that appear when they apply, an exact search mode,
+Indx 2.0, on Indx 6.0.0. Filter panels that appear when they apply, an exact search mode,
 and large datasets that rename, move and delete in seconds. Upgrading from beta 10 needs no change,
 but back up the data folder first: the store is converted once on the first start (see below).
 
@@ -74,7 +167,7 @@ but back up the data folder first: the store is converted once on the first star
 
 ## [2.0.0-beta.10] - 2026-11-29
 
-Runs on IndxSearchLib 6.0.0-rc2 or later.
+Runs on Indx 6.0.0-rc2 or later.
 
 Filter panels you can see before your visitors do, filters over tens of thousands of values, and
 faster requests. Upgrading from beta 9 needs no change.
@@ -130,7 +223,7 @@ no change.
 
 ## [2.0.0-beta.7] - 2026-11-26
 
-Runs on IndxSearchLib 6.0.0-rc2 or later.
+Runs on Indx 6.0.0-rc2 or later.
 
 A dataset's filters set in the console and served to any page, why each record is in the list,
 and searches by AI agents counted apart. Upgrading from beta 6 needs no change.
@@ -167,7 +260,7 @@ and searches by AI agents counted apart. Upgrading from beta 6 needs no change.
 
 ## [2.0.0-beta.6] - 2026-11-24
 
-Runs on IndxSearchLib 6.0.0-rc1 or later.
+Runs on Indx 6.0.0-rc1 or later.
 
 Keys as text, a limit on the memory a dataset's filters take, a sort you can see on a text search,
 and every field a word was found in. Upgrading from beta 5 needs no change: `documentKey` is still
@@ -213,7 +306,7 @@ the number it was, and `key` comes beside it.
 
 ## [2.0.0-beta.5] - 2026-11-18
 
-Runs on IndxSearchLib 6.0.0-beta2 or later.
+Runs on Indx 6.0.0-beta2 or later.
 
 A fix for records holding emoji, and the shortest word as a setting of the dataset. Nothing
 changes in the search API; upgrading from beta 4 needs no other change.
@@ -236,15 +329,14 @@ changes in the search API; upgrading from beta 4 needs no other change.
 
 ## [2.0.0-beta.4] - 2026-11-17
 
-Runs on IndxSearchLib 6.0.0-beta1 or later.
+Runs on Indx 6.0.0-beta1 or later.
 
 This release moves the server to Indx 6: word indexing, more control over ranking, and faster
 searches. The fault tolerance and pattern matching Indx is known for are still there, chosen
 field by field.
 
-The search API changes with it, and result lists change by design. Read the
-[v5 to v6 migration guide](https://github.com/indxSearch/skill-indx-search/blob/v6/references/migration-v5-to-v6.md)
-before upgrading; section 7 covers the HTTP API. `@indxsearch/intrface` and
+The search API changes with it, and result lists change by design: check the search calls
+against the current API reference before upgrading. `@indxsearch/intrface` and
 `@indxsearch/indx-types` 4.0 are the clients for this server.
 
 ### Main changes
@@ -403,7 +495,7 @@ The guide has the details; these are the changes a client or an owner meets.
 
 ## [2.0.0-beta.3] - 2026-11-10
 
-Runs on IndxSearchLib 5.0.6 or later.
+Runs on Indx 5.0.6 or later.
 
 ### Added
 
@@ -498,7 +590,7 @@ Runs on IndxSearchLib 5.0.6 or later.
 
 ## [2.0.0-beta.2] - 2026-10-22
 
-Runs on IndxSearchLib 5.0.5 or later.
+Runs on Indx 5.0.5 or later.
 
 ### Added
 
@@ -547,9 +639,8 @@ Runs on IndxSearchLib 5.0.5 or later.
 
 ## [2.0.0-beta.1] - 2026-10-08
 
-Runs on IndxSearchLib 5.0.5 or later. First public release of the v2 server; v1 users should read
-the [v1 → v2 migration guide](https://github.com/indxSearch/skill-indx-search/blob/main/references/migration-v4-to-v5.md)
-in the AI skill.
+Runs on Indx 5.0.5 or later. First public release of the v2 server; v1 users move to
+the team-scoped routes and API keys described in the API reference.
 
 ### Changed
 
@@ -771,24 +862,24 @@ in the AI skill.
   string the server used `d:/home/IndxData`, the Windows path, on every App Service plan; on
   Linux that is a relative directory the container loses on restart. It now follows `HOME`, as
   the log file does. Windows plans are unchanged.
-- **An upload cut off in the middle fails** (IndxSearchLib, next version) rather than loading the
+- **An upload cut off in the middle fails** (the Indx library, next version) rather than loading the
   records that arrived before the break and reporting success.
-- **Coverage ranking** (IndxSearchLib 5.0.0-RC240926): a search containing æ, ø, å or another
+- **Coverage ranking** (Indx 5.0.0-RC240926): a search containing æ, ø, å or another
   folded character fully matches documents with the same word; a query being typed ranks by its
   whole text, so `knut h` puts Knut Hamsun above Knut Faldbakken; words in order anywhere in a
   document count as in order; and a document's score no longer depends on which others the search
   met first.
-- **Filters** (IndxSearchLib 5.0.0-RC250926): a combined filter used right after a reload or a first
+- **Filters** (Indx 5.0.0-RC250926): a combined filter used right after a reload or a first
   field role no longer answers with the result from before it; a filtered search that overlapped a
   filter load can no longer run unfiltered; a filter loaded while documents are inserted or updated
   no longer misses documents or fails.
-- **Facet panel and Search preview** (IndxSearchLib 5.0.0-RC250926): counts follow inserts and
+- **Facet panel and Search preview** (Indx 5.0.0-RC250926): counts follow inserts and
   deletes at once, and deleted documents are no longer counted or listed.
-- **Search beside writes** (IndxSearchLib 5.0.0-RC250926): searches, facets and vector searches that
+- **Search beside writes** (Indx 5.0.0-RC250926): searches, facets and vector searches that
   run while documents are inserted, updated or deleted no longer lose documents or hits.
-- **Filters after a reload** (IndxSearchLib 5.0.0-RC250926): after a dataset is loaded again in place,
+- **Filters after a reload** (Indx 5.0.0-RC250926): after a dataset is loaded again in place,
   case-sensitive and array filters see the new documents, and a field update reaches the filters.
-- **Search ranking** (IndxSearchLib 5.0.0-RC150926): common text fragments no longer push unrelated
+- **Search ranking** (Indx 5.0.0-RC150926): common text fragments no longer push unrelated
   documents to the top score — the cause of hundreds of ties and the real match buried, most
   visible with long searchable text and natural-language queries; term frequency, field length
   and `bM25b` now affect scores.

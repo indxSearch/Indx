@@ -167,13 +167,13 @@ namespace IndxServer.Services
         /// caller before the gate, is written to only where there is no registry (a test's engine).
         /// A change applied to the engine a rebuild was about to retire was gone at the swap, and
         /// the rebuild's own save then put the old configuration back in the store.</remarks>
-        public static string? ApplyInPlace(IServerSearchEngine engine, FieldProxy[] proposed,
+        public static string? ApplyInPlace(Storage.PersistedEngine engine, FieldProxy[] proposed,
                                            string dataSetName, string teamId) =>
             Engine.IndxServerInternalApi.ManagerOrNull is { } manager
                 ? manager.RunSmallWrite(dataSetName, teamId, live => ApplyTo(live, proposed, dataSetName, teamId))
                 : ApplyTo(engine, proposed, dataSetName, teamId);
 
-        private static string? ApplyTo(IServerSearchEngine engine, FieldProxy[] proposed,
+        private static string? ApplyTo(Storage.PersistedEngine engine, FieldProxy[] proposed,
                                        string dataSetName, string teamId)
         {
             // Before applying: afterwards there is nothing left to diff against. Only a Ready
@@ -186,7 +186,7 @@ namespace IndxServer.Services
             if (unknown == null && !engine.TrySetFieldConfiguration(proposed, out var applyError))
                 throw new InvalidOperationException(applyError);
             if (unknown == null && engine.DocumentFields is { } fields)
-                engine.Persistence?.SaveDocumentFields(fields.GetSerialized());
+                engine.Persistence.SaveDocumentFields(fields.GetSerialized());
             if (unknown == null && changed.Length > 0)
                 Engine.IndxServerInternalApi.ManagerOrNull?.ReportChange(dataSetName, teamId,
                     DatasetChangeKind.Fields, new { fields = changed });

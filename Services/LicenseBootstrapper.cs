@@ -156,6 +156,9 @@ namespace IndxServer.Services
                 // so we can see who a fix has not reached. Only the version: nothing else is sent.
                 if (ReleaseVersion.Current is { } version)
                     request.Headers.TryAddWithoutValidation("X-Indx-Version", version.ToString());
+                // The format this server's engine reads: the portal hands out the older one unless asked.
+                if (IndxServerInternalApi.EngineReadsSignedLicences)
+                    request.Headers.TryAddWithoutValidation("X-Indx-License-Format", "signed");
 
                 _logger.LogInformation("Fetching license file from {Url} to {Path}", url, localPath);
                 using var response = await client.SendAsync(request, cancellationToken);

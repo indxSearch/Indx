@@ -3,7 +3,7 @@ using IndxServer.Engine;
 using Indx.Api;
 using Indx.Http;
 using Indx.Core;
-using Indx.Storage;
+using IndxServer.Storage;
 using Indx.Utilities;
 using IndxServer.Models;
 using IndxServer.Services;
@@ -123,7 +123,7 @@ namespace IndxServer.Controllers
             if (ctx == null) return error!;
             if (!FileNameValidity.IsValid(dataSetName))
                 return ApiProblems.InvalidDatasetName(dataSetName);
-            IServerSearchEngine? matcher = IndxServerInternalApi.Manager.FindSearchEngine(dataSetName, ctx.OwnerKey);
+            IndxServer.Storage.PersistedEngine? matcher = IndxServerInternalApi.Manager.FindSearchEngine(dataSetName, ctx.OwnerKey);
             if (matcher == null)
                 return ApiProblems.DatasetNotFound(dataSetName);
             var df = matcher.DocumentFields;
@@ -147,7 +147,7 @@ namespace IndxServer.Controllers
         /// dataset (202). Shared by PUT fields/configuration and PUT fields/profiles, which writes
         /// the profiles' values onto their fields this way.
         /// </summary>
-        private IActionResult ApplyFieldChanges(string dataSetName, string ownerKey, IServerSearchEngine matcher, DocumentFields df, FieldProxy[] fields)
+        private IActionResult ApplyFieldChanges(string dataSetName, string ownerKey, IndxServer.Storage.PersistedEngine matcher, DocumentFields df, FieldProxy[] fields)
         {
             // Then the values: a negative weight, a BM25b outside [0, 1], a negative BM25k1, a
             // Filterable or Sortable field with no type, a vector field given another role. The
@@ -278,7 +278,7 @@ namespace IndxServer.Controllers
             if (ctx == null) return error!;
             if (!FileNameValidity.IsValid(dataSetName))
                 return ApiProblems.InvalidDatasetName(dataSetName);
-            IServerSearchEngine? matcher = IndxServerInternalApi.Manager.FindSearchEngine(dataSetName, ctx.OwnerKey);
+            IndxServer.Storage.PersistedEngine? matcher = IndxServerInternalApi.Manager.FindSearchEngine(dataSetName, ctx.OwnerKey);
             if (matcher == null)
                 return ApiProblems.DatasetNotFound(dataSetName);
             var df = matcher.DocumentFields;

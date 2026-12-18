@@ -50,4 +50,12 @@ namespace IndxServer.Models
     public record StatisticsDayResponse(
         string Date, long Searches, long ZeroHits, long ClickedSearches, long Selects,
         long Converts, double ConvertValueSum, double? AverageClickPosition, long Uncovered = 0);
+
+    /// <summary>One kind of related list in a window: lists shown, lists with a record opened from
+    /// them, opens, conversions, the share of lists opened from and the average position opened.</summary>
+    public record RelatedKindResponse(string Kind, long Lists, long ListsOpened, long Opens, long Converts,
+        double? OpenedRate, double? AveragePosition);
+
+    /// <summary>The related lists in a window: per kind, and the pairs most often opened.</summary>
+    public record RelatedStatisticsResponse(RelatedKindResponse[] Kinds, Services.RelatedPairStat[] Pairs);
 }

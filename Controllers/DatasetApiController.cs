@@ -3,7 +3,7 @@ using IndxServer.Engine;
 using Indx.Api;
 using Indx.Http;
 using Indx.Core;
-using Indx.Storage;
+using IndxServer.Storage;
 using Indx.Utilities;
 using IndxServer.Models;
 using IndxServer.Services;
@@ -115,7 +115,7 @@ namespace IndxServer.Controllers
         /// <paramref name="documents"/> is true for a write of documents, which is also refused (409
         /// invalidState) while the dataset sleeps with records in the store
         /// (<see cref="DatasetAsleepException"/>); the synonym list is set in any state.
-        protected static bool WriteUnlessRebuilding(string dataSetName, string teamId, Func<IServerSearchEngine, bool> write, out ActionResult? refused,
+        protected static bool WriteUnlessRebuilding(string dataSetName, string teamId, Func<IndxServer.Storage.PersistedEngine, bool> write, out ActionResult? refused,
             bool documents = true)
         {
             refused = null;

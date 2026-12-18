@@ -100,6 +100,8 @@ namespace IndxServer.Components.Datasets
         /// <summary>Searches no record held every word of: Statistics' Partial matches (6 Nov 2026).</summary>
         public static readonly RenderFragment<int> PartialSearch = Of<Icons.PartialSearch>();
         public static readonly RenderFragment<int> TopDocuments = Of<Icons.SortAscending>();
+        /// <summary>Statistics' Related: lists of related records (more like this, similar items).</summary>
+        public static readonly RenderFragment<int> Related = Of<Icons.Discovery>();
         public static readonly RenderFragment<int> Browsing = Of<Icons.InternetBrowser>();
         // Statistics' Journeys: the section, and a value picked from a facet's own search as a step of one.
         public static readonly RenderFragment<int> Journeys = Of<Icons.Milestone>();

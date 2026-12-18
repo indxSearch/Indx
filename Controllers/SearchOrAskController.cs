@@ -24,7 +24,11 @@ namespace IndxServer.Controllers
 
         /// <summary>The text to judge. <c>Prefetch</c>: asked while the visitor still types, ahead
         /// of the pause; it warms the judge's cache and is not counted as a judgement.</summary>
-        public sealed record IntentRequest(string? Text, bool Prefetch = false);
+        /// <summary><c>vector</c>: the page's embedding of the text, for a dataset whose Search or ask
+        /// settings name a vector field (experimental); the judge then reads the text and vector search merged.
+        /// <c>merge</c>: how, as the page's <c>search/hybrid</c> merges them, <c>wordsFirst</c> (the default) or
+        /// <c>mixed</c>, so the judge reads the list the visitor sees.</summary>
+        public sealed record IntentRequest(string? Text, bool Prefetch = false, float[]? Vector = null, string? Merge = null);
         public sealed record FiltersRequest(string? Text);
 
         /// <summary>The window's Search or ask statistics. Rates are null where nothing was offered
@@ -48,7 +52,11 @@ namespace IndxServer.Controllers
         /// <summary>A question, and for a follow-up the conversation so far (the last three turns are used).
         /// <c>Proactive</c>: the page started this answer on its own, in the proactive mode, rather
         /// than the visitor asking; it counts against the day's proactive answers.</summary>
-        public sealed record AskRequest(string? Question, AskTurn[]? History = null, bool Proactive = false);
+        /// <summary><c>vector</c>: the page's embedding of the question, as in <see cref="IntentRequest"/>; the
+        /// answer's sources then come from the text and vector search merged, by <c>merge</c> as in
+        /// <see cref="IntentRequest"/>.</summary>
+        public sealed record AskRequest(string? Question, AskTurn[]? History = null, bool Proactive = false, float[]? Vector = null,
+            string? Merge = null);
 
         /// <summary>
         /// What the dataset sets, what it runs with (the site description and fields after defaults),
@@ -171,9 +179,12 @@ namespace IndxServer.Controllers
             if (text.Trim().Length == 0 || text.Length > SearchOrAskService.MaxText)
                 return ApiProblems.InvalidArgument($"Send {{ text }} of 1 to {SearchOrAskService.MaxText} characters.");
             if (ReadyEngine(dataSetName, ctx.OwnerKey, out var engineError) is not { } engine) return engineError!;
+            if (MergeOf(request?.Merge) is not { } merge)
+                return ApiProblems.InvalidArgument($"merge is wordsFirst or mixed, not '{request?.Merge}'.");
 
             var outcome = await service.IntentAsync(ctx.OwnerKey, dataSetName, engine, text,
-                AuthRateLimiting.ClientIp(HttpContext), HttpContext.RequestAborted, origin: Origin(), prefetch: request?.Prefetch ?? false);
+                AuthRateLimiting.ClientIp(HttpContext), HttpContext.RequestAborted, origin: Origin(), prefetch: request?.Prefetch ?? false,
+                vector: request?.Vector, merge: merge);
             return Refusal(outcome) ?? (ActionResult<IntentResult>)outcome.Result!;
         }
 
@@ -223,7 +234,9 @@ namespace IndxServer.Controllers
             if (question.Length == 0 || question.Length > SearchOrAskService.MaxQuestion)
                 return ApiProblems.InvalidArgument($"Send {{ question }} of 1 to {SearchOrAskService.MaxQuestion} characters.");
             if (ReadyEngine(dataSetName, ctx.OwnerKey, out var engineError) is not { } engine) return engineError!;
-            var proactive = request!.Proactive;
+            if (MergeOf(request!.Merge) is not { } merge)
+                return ApiProblems.InvalidArgument($"merge is wordsFirst or mixed, not '{request.Merge}'.");
+            var proactive = request.Proactive;
             if (Refusal(service.CanAsk(ctx.OwnerKey, dataSetName, AuthRateLimiting.ClientIp(HttpContext), proactive: proactive)) is { } refused)
                 return refused;
 
@@ -244,7 +257,7 @@ namespace IndxServer.Controllers
             try
             {
                 await service.AskAsync(ctx.OwnerKey, dataSetName, engine, question, Send, HttpContext.RequestAborted,
-                    askId: askId, origin: Origin() with { Proactive = proactive }, history: request.History);
+                    askId: askId, origin: Origin() with { Proactive = proactive }, history: request.History, vector: request.Vector, merge: merge);
             }
             catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
             {
@@ -252,6 +265,11 @@ namespace IndxServer.Controllers
             }
             return new EmptyResult();
         }
+
+        /// <summary>The merge a page names for its vector, words first when it names none; null for one
+        /// Search or ask does not take (weighted, which keeps no word bands, or an unknown name).</summary>
+        private static HybridMergeKind? MergeOf(string? name) => string.IsNullOrWhiteSpace(name) ? HybridMergeKind.WordsFirst
+            : HybridMerge.Parse(name) is HybridMergeKind.WordsFirst or HybridMergeKind.Mixed ? HybridMerge.Parse(name) : null;
 
         /// <summary>The statistics' view of the caller, read as a search reads it: <c>?queryId=</c>
         /// (the page's search behind this, whose text the statistics show), <c>?session=</c>,

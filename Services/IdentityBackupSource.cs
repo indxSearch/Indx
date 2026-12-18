@@ -1,4 +1,4 @@
-using Indx.Storage;
+using IndxServer.Storage;
 
 namespace IndxServer.Services
 {

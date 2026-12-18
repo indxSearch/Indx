@@ -108,7 +108,7 @@ namespace IndxServer.Services.Observr
                 FilterOperandKind.Range => o.Min == o.Max && o.Min != null ? $"{o.Field} = {Number(o.Min)}"
                     : o.Min != null && o.Max != null ? $"{o.Field} from {Number(o.Min)} to {Number(o.Max)}"
                     : o.Min != null ? $"{o.Field} from {Number(o.Min)}" : $"{o.Field} up to {Number(o.Max)}",
-                FilterOperandKind.Position or FilterOperandKind.Custom => $"a filter on {o.Field}",
+                FilterOperandKind.Position => $"a filter on {o.Field}",
                 _ => $"{o.Field} = {o.Value}",
             }).Distinct().ToList();
             return words.Count == 0 ? "a filter" : string.Join(", ", words);

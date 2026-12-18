@@ -65,8 +65,10 @@ namespace IndxServer.Services.Webhooks
             }
 
             // Changes are written by the engine, which keys them by its own key field: if that is not
-            // the declared one (a load from the store lost it), writing would put the documents under
-            // the wrong keys. Refused instead; a full sync puts the declared key field back.
+            // the declared one (the key field was declared anew and no replace has run since), writing
+            // would put the documents under the wrong keys. Refused instead; a full sync keys by the
+            // declared field. A load from the store keeps the key field since 18 Dec 2026: the saved
+            // field configuration names it.
             var declared = IndxServerInternalApi.Manager.GetDeclaredKeyField(hook.DatasetName, hook.TeamId);
             if (declared.Length > 0 && engine.DocumentFields?.NameOfDocumentKeyField is { } live && live != declared)
             {

@@ -275,6 +275,10 @@
         {
             <p class="opt-error opt-error--6">@_replaceError</p>
         }
+        @if (_replaceParseReport is { } replaceParseReport)
+        {
+            <ParseErrorsAlert Report="replaceParseReport" Operation="Replace" />
+        }
     }
 
     @* ── Download data (any member; a plain link, so the browser streams the file itself; DatasetDownloadButton shows how far) ── *@
@@ -542,6 +546,9 @@
     private string? _replaceResult;
     private string? _replaceWarning;
     private string? _replaceError;
+    /// <summary>The parser's word on the replace's file: the record it could not read, or the
+    /// ones it repaired, with their places. Null when it had none.</summary>
+    private IndxServer.Services.ParseReport? _replaceParseReport;
     private ReplaceProgress? _replaceProgress;
     private CancellationTokenSource? _replacePollCts;
     private CancellationTokenSource? _replaceTransferCts;
@@ -738,6 +745,7 @@
     {
         _replaceFile = e.File;
         _replaceResult = _replaceWarning = _replaceError = null;
+        _replaceParseReport = null;
     }
 
     private bool _replaceOpen;
@@ -765,6 +773,7 @@
         var file = _replaceFile;
         _replaceFile = null;
         _replaceResult = _replaceWarning = _replaceError = null;
+        _replaceParseReport = null;
         // Said before a byte is sent: past the limit the browser stream fails with an IO error.
         if (UploadLimit.Refusal(file.Size) is { } tooLarge) { _replaceError = tooLarge; return; }
         _replaceBusy = true;
@@ -832,10 +841,19 @@
             if (summary.KeyFieldFallback != null)
                 warnings.Add(summary.KeyFieldFallback + " Change it under Field configuration → Document key if that is not what you want.");
             _replaceWarning = warnings.Count > 0 ? string.Join(" ", warnings) : null;
+            if (summary.RepairedRecords > 0)
+                _replaceResult += summary.RepairedRecords == 1
+                    ? " 1 record was repaired and read (a trailing comma or a control character in a text)."
+                    : $" {summary.RepairedRecords:N0} records were repaired and read (a trailing comma or a control character in a text).";
         }
         catch (OperationCanceledException)
         {
             _replaceResult = "Replace cancelled during transfer. The dataset is unchanged.";
+        }
+        catch (IndxServer.Models.ParseFailedException ex)
+        {
+            _replaceError = $"Replace failed: {ex.Message}";
+            _replaceParseReport = ex.Report;
         }
         catch (Exception ex)
         {

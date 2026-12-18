@@ -3,7 +3,7 @@ using IndxServer.Engine;
 using Indx.Api;
 using Indx.Http;
 using Indx.Core;
-using Indx.Storage;
+using IndxServer.Storage;
 using Indx.Utilities;
 using IndxServer.Models;
 using IndxServer.Services;
@@ -34,7 +34,7 @@ namespace IndxServer.Controllers
             var ctx = ResolveTeam(teamName, out var error, write: true);
             if (ctx == null) return error!;
             HttpContext.Request.EnableBuffering();
-            IServerSearchEngine? matcher;
+            IndxServer.Storage.PersistedEngine? matcher;
             try { matcher = IndxServerInternalApi.Manager.FindSearchEngineForInit(dataSetName, ctx.OwnerKey); }
             catch (ShadowBusyException ex) { return ApiProblems.ShadowBusy(ex.Message); }
             if (matcher == null)
@@ -42,17 +42,39 @@ namespace IndxServer.Controllers
             var state = matcher.Status;
             if (state.InvalidDataSetName)
                 return ApiProblems.InvalidDatasetName(dataSetName);
+            return AnalyzeInto(matcher, HttpContext.Request.Body, state,
+                failed: (report, _) => ApiProblems.LoadFailed("Analyze failed - the request body is not parseable JSON.", report));
+        }
+
+        /// <summary>
+        /// Init on the dataset's engine, for both forms of analyze: the stream and the text. A file
+        /// that could not be read answers with where (the parser's report in the problem's
+        /// extensions); one whose records were repaired answers 200 with the count in
+        /// <see cref="ParseReport.RepairedRecordsHeader"/>, and the status it returns lists them.
+        /// </summary>
+        private ActionResult<SystemStatus> AnalyzeInto(IndxServer.Storage.PersistedEngine matcher, Stream json, SystemStatus state,
+            Func<ParseReport, string, ObjectResult> failed)
+        {
             var pm = new ProcessMonitor();
-            matcher.Init(HttpContext.Request.Body, pm);
+            matcher.Init(json, pm);
             pm.WaitForCompletion();
+            var report = ParseReport.From(pm);
             if (!pm.Succeeded)
-                return ApiProblems.LoadFailed("Analyze failed - the request body is not parseable JSON.");
+                return failed(report, pm.ErrorMessage);
             if (matcher.DocumentFields == null)
                 return ApiProblems.OperationFailed("Analyze did not produce a field set.");
             if (matcher.Persistence == null)
                 return ApiProblems.OperationFailed("The dataset has no storage attached, so the analyzed fields could not be saved.");
             matcher.Persistence.SaveDocumentFields(matcher.DocumentFields.GetSerialized());
+            SayRepaired(report.RepairedRecords);
             return Ok(state);
+        }
+
+        /// <summary>The count of repaired records on a successful answer, when there were any.</summary>
+        private void SayRepaired(int repairedRecords)
+        {
+            if (repairedRecords > 0)
+                Response.Headers[ParseReport.RepairedRecordsHeader] = repairedRecords.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -70,19 +92,18 @@ namespace IndxServer.Controllers
             var state = IndxServerInternalApi.Manager.GetState(dataSetName, ctx.OwnerKey);
             if (state == null || state.InvalidDataSetName)
                 return ApiProblems.InvalidDatasetName(dataSetName);
-            IServerSearchEngine? matcher;
+            IndxServer.Storage.PersistedEngine? matcher;
             try { matcher = IndxServerInternalApi.Manager.FindSearchEngineForInit(dataSetName, ctx.OwnerKey); }
             catch (ShadowBusyException ex) { return ApiProblems.ShadowBusy(ex.Message); }
             if (matcher == null)
                 return ApiProblems.DatasetNotFound(dataSetName);
-            var df = DocumentFields.Analyze(jsonData, out string error2);
-            if (!string.IsNullOrEmpty(error2) || df == null)
-                return ApiProblems.InvalidArgument(error2);
-            matcher.SetDocumentFieldsInternal(df);
-            if (matcher.Persistence == null)
-                return ApiProblems.OperationFailed("The dataset has no storage attached, so the analyzed fields could not be saved.");
-            matcher.Persistence.SaveDocumentFields(df.GetSerialized());
-            return state;
+            // Through the engine's Init, as the stream form, not DocumentFields.Analyze(string):
+            // that reads a file that does not parse whole by its first record alone, so a broken
+            // record further on went unseen and its fields were missed, and it gives no place.
+            using var json = new MemoryStream(Encoding.UTF8.GetBytes(jsonData));
+            return AnalyzeInto(matcher, json, state,
+                failed: (report, message) => ApiProblems.InvalidArgument(
+                    string.IsNullOrEmpty(message) ? "The text is not parseable JSON." : message, report));
         }
 
         /// <summary>
@@ -281,7 +302,8 @@ namespace IndxServer.Controllers
                 return ApiProblems.LoadFailed("LoadFromDatabase failed.");
             await pm.WaitForCompletionAsync();
             if (!pm.Succeeded)
-                return ApiProblems.LoadFailed(pm.ErrorMessage);
+                return ApiProblems.LoadFailed(pm.ErrorMessage, ParseReport.From(pm));
+            SayRepaired(ParseReport.From(pm).RepairedRecords);
             return NoContent();
         }
 
@@ -314,8 +336,10 @@ namespace IndxServer.Controllers
                 pm.WaitForCompletion();
             else
                 return ApiProblems.LoadFailed("LoadStream failed.");
+            var report = ParseReport.From(pm);
             if (!pm.Succeeded)
-                return ApiProblems.LoadFailed(IndxServerInternalApi.Manager.DescribeLoadFailure(dataSetName, ctx.OwnerKey, pm.ErrorMessage));
+                return ApiProblems.LoadFailed(IndxServerInternalApi.Manager.DescribeLoadFailure(dataSetName, ctx.OwnerKey, pm.ErrorMessage), report);
+            SayRepaired(report.RepairedRecords);
 
             return NoContent();
         }
@@ -344,6 +368,7 @@ namespace IndxServer.Controllers
             try
             {
                 var summary = IndxServerInternalApi.Manager.RunReplaceFromJson(dataSetName, ctx.OwnerKey, bodyStream);
+                SayRepaired(summary.RepairedRecords);
                 return Ok(summary);
             }
             catch (ShadowBusyException ex)
@@ -353,6 +378,11 @@ namespace IndxServer.Controllers
             catch (DataSetNotFoundException)
             {
                 return ApiProblems.DatasetNotFound(dataSetName);
+            }
+            catch (ParseFailedException ex)
+            {
+                // The file could not be read: which record, and where.
+                return ApiProblems.LoadFailed(ex.Message, ex.Report);
             }
             catch (Exception ex)
             {
@@ -389,8 +419,10 @@ namespace IndxServer.Controllers
                 pm.WaitForCompletion();
             else
                 return ApiProblems.LoadFailed("LoadString failed.");
+            var report = ParseReport.From(pm);
             if (!pm.Succeeded)
-                return ApiProblems.LoadFailed(IndxServerInternalApi.Manager.DescribeLoadFailure(dataSetName, ctx.OwnerKey, pm.ErrorMessage));
+                return ApiProblems.LoadFailed(IndxServerInternalApi.Manager.DescribeLoadFailure(dataSetName, ctx.OwnerKey, pm.ErrorMessage), report);
+            SayRepaired(report.RepairedRecords);
             return NoContent();
         }
 

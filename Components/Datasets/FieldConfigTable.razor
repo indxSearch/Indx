@@ -28,6 +28,7 @@
                 @if (ShowAdvanced)
                 {
                     <th class="indx-col-check indx-col-check-wide"><span class="indx-th-tip" data-tooltip="Field is included in vector embeddings for semantic and AI-powered search.">Embeddable</span></th>
+                    <th class="indx-col-check"><span class="indx-th-tip" data-tooltip="The field holds a place on the map: a point (59.91,10.75, a WKT POINT or an array of two numbers), or an object with a latitude and a longitude. A position can filter results by distance and sort them nearest first. How it is written is found from the values, shown on the type after Save.">Position</span></th>
                 }
                 <th class="@(ShowAdvanced ? "indx-col-num" : "indx-col-weight")"><span class="indx-th-tip" data-tooltip="BM25F's weight for this field: it decides which records are candidates and most of their order. The reranker's weight is the profile's RerankWeight. Typical: title 3.0, heading 2.0, metadata 1.5, body 1.0, from 0.5 to 3.0.">Weight</span></th>
                 @if (ShowAdvanced)
@@ -76,7 +77,18 @@
                         @* A container holds no value of its own, so every capability here would be
                            an inert control. Ticking WordMatching on it indexes nothing: the text lives
                            on the nested fields below, and those are what can be configured. *@
-                        <td colspan="@TrailingColumnCount" class="indx-group-note">Configured on the nested fields below</td>
+                        @if (ShowAdvanced && CoordinatesOf(field.FieldName, Fields) is { } coordinates)
+                        {
+                            @* An object with a latitude and a longitude is a position as a whole: its box
+                               sits in the Position column, the rest is on the nested fields. *@
+                            <td colspan="@ColumnsBeforePosition" class="indx-group-note">Configured on the nested fields below</td>
+                            <td class="indx-table-check @Mark(Changed(coordinates.North, f => f.PositionName ?? ""))">@ObjectPositionBox(field.FieldName, coordinates)</td>
+                            <td colspan="3"></td>
+                        }
+                        else
+                        {
+                            <td colspan="@TrailingColumnCount" class="indx-group-note">Configured on the nested fields below</td>
+                        }
                     }
                     else if (HasNoValue(field))
                     {
@@ -99,6 +111,10 @@
                     @foreach (var cap in VisibleCaps.Skip(2))
                     {
                         <td class="indx-table-check @Mark(CapChanged(field, cap))">@CapBox(field, cap)</td>
+                    }
+                    @if (ShowAdvanced)
+                    {
+                        <td class="indx-table-check @Mark(Changed(field, f => f.PositionName ?? ""))">@PositionBox(field)</td>
                     }
                     <td class="@Mark(Changed(field, f => f.Weight ?? 1f))">@WeightControl(field, "t")</td>
                     @if (ShowAdvanced)
@@ -134,6 +150,10 @@
                     @FieldName(field)
                     <span class="indx-cell-value">Object@(DatasetIcons.NestedObjectType(14))</span>
                 </div>
+                @if (ShowAdvanced && CoordinatesOf(field.FieldName, Fields) is { } coordinates)
+                {
+                    <div class="indx-field-card-detail"><span>Position</span>@ObjectPositionBox(field.FieldName, coordinates)</div>
+                }
             }
             else if (HasNoValue(field))
             {
@@ -168,6 +188,12 @@
                                         {
                                             <TableCell Label="@cap.Label" Class="@Mark(CapChanged(field, cap))" colspan="@(pair.Length == 1 ? 2 : null)">@CapBox(field, cap)</TableCell>
                                         }
+                                    </TableRow>
+                                }
+                                @if (ShowAdvanced)
+                                {
+                                    <TableRow>
+                                        <TableCell Label="Position" Class="@Mark(Changed(field, f => f.PositionName ?? ""))" colspan="2">@PositionBox(field)</TableCell>
                                     </TableRow>
                                 }
                                 @if (ShowProfiles)
@@ -262,6 +288,8 @@
             return $"{field.FieldName} is a vector field (Embeddable), which is used for vector search and nothing else. Untick Embeddable to give it another role.";
         if (cap.IsEmbeddable)
         {
+            if (!string.IsNullOrEmpty(field.PositionName))
+                return $"{field.FieldName} holds the position '{field.PositionName}'. A vector field has no other role: untick Position to make the field Embeddable.";
             if (field.IsArray != true || field.FieldType != "Number")
                 return $"{field.FieldName} cannot be Embeddable: a vector field holds an array of numbers.";
             var others = Caps.Where(c => c.NotOnAVector && c.Get(field) == true).Select(c => c.Label).ToArray();
@@ -290,6 +318,150 @@
         </span>
     };
 
+    // ── Position: a whole field as a place on the map, as Embeddable makes one a vector ──────────
+    // A point field (text, WKT or an array of two numbers) is ticked on its row; an object holding a
+    // latitude and a longitude on its own row, which gives its two Number fields their parts. The
+    // engine finds how it is written from the values (GET then shows it) and refuses what it cannot
+    // read, with the reason, at Save.
+
+    private static readonly HashSet<string> NorthNames = new(StringComparer.OrdinalIgnoreCase) { "lat", "latitude", "north", "northing", "nord", "y" };
+    private static readonly HashSet<string> EastNames = new(StringComparer.OrdinalIgnoreCase) { "lon", "lng", "long", "longitude", "east", "easting", "ost", "x" };
+
+    /// <summary>The two Number fields directly under <paramref name="container"/> that read as its
+    /// latitude and longitude by their names, or null when there is not exactly one of each.</summary>
+    internal static (FieldProxy North, FieldProxy East)? CoordinatesOf(string container, IEnumerable<FieldProxy> fields)
+    {
+        var prefix = container + ".";
+        var numbers = fields.Where(f => f.FieldName.StartsWith(prefix, StringComparison.Ordinal)
+                                        && f.FieldName.IndexOf('.', prefix.Length) < 0
+                                        && f.FieldType == "Number" && f.IsArray != true).ToList();
+        var north = numbers.Where(f => NorthNames.Contains(LeafName(f.FieldName))).ToList();
+        var east = numbers.Where(f => EastNames.Contains(LeafName(f.FieldName))).ToList();
+        return north.Count == 1 && east.Count == 1 ? (north[0], east[0]) : null;
+    }
+
+    /// <summary>A field that can hold a whole point: a text whose sample reads as one (two numbers
+    /// and a comma, or a WKT POINT), or an array of numbers. An array's sample is one of its numbers,
+    /// so a pair cannot be told from a vector there: the engine refuses a wrong one at Save.</summary>
+    internal static bool CanHoldAPoint(FieldProxy f) =>
+        f.FieldType == "String" && f.IsArray != true && LooksLikeAPoint(f.SampleValue)
+        || f.FieldType == "Number" && f.IsArray == true;
+
+    private static readonly System.Text.RegularExpressions.Regex PointText = new(
+        @"^\s*(-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?|POINT\s*\(\s*-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s*\))\s*$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>Whether a text sample is a point as the engine reads one: "59.91,10.75" (either
+    /// order) or "POINT (10.75 59.91)".</summary>
+    internal static bool LooksLikeAPoint(string? sample) => sample != null && PointText.IsMatch(sample);
+
+    /// <summary>The name a position takes: <paramref name="wanted"/> unless a field has it, since the
+    /// engine names a position apart from the fields (then with "_position" after it).</summary>
+    internal static string PositionNameApart(string wanted, IEnumerable<FieldProxy> fields) =>
+        fields.Any(f => f.FieldName == wanted) ? wanted + "_position" : wanted;
+
+    /// <summary>The name a point field's position takes: its object's, for GeoJSON's
+    /// location.coordinates "location", else its own with "_position".</summary>
+    internal static string PointPositionName(FieldProxy field, IEnumerable<FieldProxy> fields)
+    {
+        var dot = field.FieldName.LastIndexOf('.');
+        return PositionNameApart(dot > 0 ? field.FieldName[..dot] : field.FieldName, fields);
+    }
+
+    /// <summary>An object with fields named latitude and longitude is a position by that convention
+    /// alone, with no part given to its fields: shown ticked, and not to be unticked here.</summary>
+    private static bool ByConvention((FieldProxy North, FieldProxy East) c) =>
+        LeafName(c.North.FieldName) == "latitude" && LeafName(c.East.FieldName) == "longitude"
+        && string.IsNullOrEmpty(c.North.PositionName) && string.IsNullOrEmpty(c.East.PositionName);
+
+    /// <summary>Takes every field out of the position <paramref name="name"/>: an empty name is how
+    /// the engine is told, and the found values go with it.</summary>
+    private void ClearPosition(string name)
+    {
+        foreach (var f in Fields.Where(f => f.PositionName == name))
+        {
+            f.PositionName = "";
+            f.Coordinate = null; f.PositionFormat = null; f.CoordinateOrder = null; f.CoordinateSystem = null; f.KeepZero = null;
+        }
+    }
+
+    private static void GivePart(FieldProxy f, string name, Coordinate coordinate)
+    {
+        f.PositionName = name;
+        f.Coordinate = coordinate;
+        f.PositionFormat = null; f.CoordinateOrder = null; f.CoordinateSystem = null; f.KeepZero = null;
+    }
+
+    /// <summary>Why <paramref name="field"/> cannot be ticked as a position, or null.</summary>
+    private static string? WhyNoPosition(FieldProxy field) =>
+        !string.IsNullOrEmpty(field.PositionName) ? null
+        : field.Embeddable == true ? $"{field.FieldName} is a vector field (Embeddable), which has no other role. Untick Embeddable to make it a position."
+        : !CanHoldAPoint(field) ? $"{field.FieldName} does not hold a point: a position is a text such as 59.91,10.75 or POINT (10.75 59.91), or an array of two numbers. An object with a latitude and a longitude is ticked on the object's own row."
+        : null;
+
+    /// <summary>A field's Position box. Ticked, the field is a point field of the position its name
+    /// says; a field already in a position given another way (a latitude over HTTP) shows ticked, and
+    /// unticking it takes the whole position out.</summary>
+    private RenderFragment PositionBox(FieldProxy field) => __builder =>
+    {
+        var why = WhyNoPosition(field);
+        var on = !string.IsNullOrEmpty(field.PositionName);
+        <span title="@(why ?? (on ? $"Position '{field.PositionName}'" : null))">
+            <Checkbox Checked="@on" Disabled="@(!Editable || why != null)" aria-label="@($"Position: {field.FieldName}")"
+                      CheckedChanged="@(v => Set(() => { if (v) GivePart(field, PointPositionName(field, Fields), Coordinate.Point); else ClearPosition(field.PositionName!); }))" />
+        </span>
+    };
+
+    /// <summary>An object's Position box: its latitude and longitude fields take the object's name.</summary>
+    private RenderFragment ObjectPositionBox(string container, (FieldProxy North, FieldProxy East) c) => __builder =>
+    {
+        var convention = ByConvention(c);
+        var name = PositionNameApart(container, Fields);
+        // By the names latitude and longitude the engine makes the object a position of its own name,
+        // and the search reads it once both numbers are Filterable: that is the tick here.
+        var on = convention
+            ? c.North.Filterable == true && c.East.Filterable == true
+            : c.North.PositionName == name && c.East.PositionName == name;
+        var title = convention
+            ? on ? $"Position '{container}', by its field names {LeafName(c.North.FieldName)} and {LeafName(c.East.FieldName)}. Filter and sort by '{container}'."
+                 : $"A position by its field names {LeafName(c.North.FieldName)} and {LeafName(c.East.FieldName)}: tick to make both Filterable, which the search needs to read it."
+            : on ? $"Position '{name}': {LeafName(c.North.FieldName)} is the latitude, {LeafName(c.East.FieldName)} the longitude." : null;
+        <span title="@title">
+            <Checkbox Checked="@on" Disabled="@(!Editable)" aria-label="@($"Position: {container}")"
+                      CheckedChanged="@(v => Set(() =>
+                      {
+                          if (convention) { c.North.Filterable = v; c.East.Filterable = v; }
+                          else if (v) { GivePart(c.North, name, Coordinate.Latitude); GivePart(c.East, name, Coordinate.Longitude); }
+                          else ClearPosition(name);
+                      }))" />
+        </span>
+    };
+
+    /// <summary>What the type's popover says of a position: its name, and how the engine read it
+    /// (after Save), e.g. "Position location: text, north first, WGS 84".</summary>
+    internal static string? PositionLine(FieldProxy f)
+    {
+        if (string.IsNullOrEmpty(f.PositionName)) return null;
+        var parts = new List<string>();
+        if (f.Coordinate is Coordinate.Latitude) parts.Add("the latitude");
+        else if (f.Coordinate is Coordinate.Longitude) parts.Add("the longitude");
+        if (f.PositionFormat is { } format and not PositionFormat.Auto and not PositionFormat.Fields)
+            parts.Add(format == PositionFormat.Wkt ? "WKT" : format.ToString().ToLowerInvariant());
+        if (f.Coordinate is Coordinate.Point && f.CoordinateOrder is { } order and not CoordinateOrder.Auto)
+            parts.Add(order == CoordinateOrder.LatLon ? "north first" : "east first");
+        if (f.CoordinateSystem is { } system and not CoordinateSystem.Auto)
+            parts.Add(system switch
+            {
+                CoordinateSystem.Wgs84 => "WGS 84",
+                CoordinateSystem.Euref89 => "EUREF89",
+                CoordinateSystem.Euref89Utm32 => "EUREF89 UTM 32",
+                CoordinateSystem.Euref89Utm33 => "EUREF89 UTM 33",
+                CoordinateSystem.Euref89Utm35 => "EUREF89 UTM 35",
+                _ => system.ToString(),
+            });
+        return parts.Count == 0 ? $"Position {f.PositionName}" : $"Position {f.PositionName}: {string.Join(", ", parts)}";
+    }
+
     /// <summary>The field name: dimmed parent path, then the leaf, giving way from the left.</summary>
     private RenderFragment FieldName(FieldProxy field) => __builder =>
     {
@@ -301,6 +473,7 @@
     private string Summarize(FieldProxy f)
     {
         var parts = Caps.Where(c => c.Get(f) == true).Select(c => c.Label).ToList();
+        if (!string.IsNullOrEmpty(f.PositionName)) parts.Add("Position");
         if (f.Weight is { } w && Math.Abs(w - 1f) > 0.001f) parts.Add("Weight " + w.ToString("0.0#", CultureInfo.InvariantCulture));
         return parts.Count == 0 ? "Unused" : string.Join(", ", parts);
     }
@@ -469,7 +642,11 @@
     }
 
     /// <summary>Columns after the first, for the container row's spanning cell.</summary>
-    private int TrailingColumnCount => (ShowAdvanced ? 10 : 6) + (ShowProfiles ? 1 : 0);
+    private int TrailingColumnCount => (ShowAdvanced ? 11 : 6) + (ShowProfiles ? 1 : 0);
+
+    /// <summary>Columns between the field and Position (advanced only): the two ways of matching,
+    /// the profile, Filterable, Facetable, Sortable and Embeddable.</summary>
+    private int ColumnsBeforePosition => 6 + (ShowProfiles ? 1 : 0);
 
     /// <summary>The badge icon: the type's own icon, the nested-object icon for a container, and
     /// the stop icon for a field with no value, which has no type and cannot be configured.</summary>
@@ -599,12 +776,12 @@
 
     public static bool IsUnused(FieldProxy f) =>
         f.WordMatching != true && f.PatternMatching != true && f.Filterable != true && f.Facetable != true &&
-        f.Sortable != true && f.Embeddable != true;
+        f.Sortable != true && f.Embeddable != true && string.IsNullOrEmpty(f.PositionName);
 
     /// <summary>Parses a numeric cell, clamping to the range the scoring can represent. The
     /// <c>min</c>/<c>max</c> attributes on <c>input type="number"</c> only constrain the steppers
     /// and mark the element <c>:invalid</c>; a typed 2 in the BM25b cell still reaches here. The
-    /// engine refuses it (<c>ArgumentOutOfRangeException</c>, since IndxSearchLib 5.0.0-RC170926,
+    /// engine refuses it (<c>ArgumentOutOfRangeException</c>, since the library's 5.0.0-RC170926,
     /// because out-of-range values silently corrupted rankings), which surfaces as a failed save
     /// after the user has edited several fields. Clamping here means the cell shows what will
     /// actually be applied, at the moment it is typed.</summary>
@@ -639,6 +816,7 @@
         // above, so neither needs the flag as well.
         if (f.SampleValue == null && !IsContainer(f) && !HasNoValue(f)) parts.Add("Blank");
         if (f.Optional == true) parts.Add("Optional");
+        if (PositionLine(f) is { } position) parts.Add(position);
         return parts.Count == 0 ? null : string.Join(", ", parts);
     }
 

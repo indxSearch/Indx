@@ -3,7 +3,7 @@ using IndxServer.Engine;
 using Indx.Api;
 using Indx.Http;
 using Indx.Core;
-using Indx.Storage;
+using IndxServer.Storage;
 using Indx.Utilities;
 using IndxServer.Models;
 using IndxServer.Services;
@@ -57,10 +57,15 @@ namespace IndxServer.Controllers
         /// <c>includeDocuments</c> the records' JSON comes with it, in <c>documents</c>, in the order
         /// of <c>records</c> (null for a record gone since), so a search is one call, not two;
         /// <c>includeFields</c> keeps only the fields named.
+        /// <para>With a <c>vector</c> (the text's, from the model the records' vectors were made with)
+        /// it is a hybrid search: the records holding every word first and the nearest by meaning
+        /// below them, or the two mixed with <c>merge: "mixed"</c>, answered as a search with the
+        /// records found by meaning marked and a <c>hybrid</c> part. The field is the dataset's only
+        /// Embeddable one unless <c>embeddingField</c> names another.</para>
         /// </summary>
         [KeyAccess(ApiKeyLevel.Search)]
         [HttpPost(DataSetRoute + "/search")]
-        public ActionResult<Indx.Api.Result> Search(string teamName, string dataSetName, [FromBody] ServerQueryProxy query)
+        public ActionResult<Indx.Api.Result> Search(string teamName, string dataSetName, [FromBody] SearchRequest query)
         {
             var tStart = Stopwatch.GetTimestamp();
             var ctx = ResolveTeam(teamName, out var error);
@@ -74,6 +79,19 @@ namespace IndxServer.Controllers
             if (RequireState(matcher, "Search", SystemState.Ready) is { } stateError)
                 return stateError;
             var tDataset = Stopwatch.GetTimestamp();
+            if (query.Vector is { Length: > 0 })
+            {
+                // A vector makes it a hybrid search, answered as a search is, with the records found
+                // by meaning marked.
+                var (node, problem, merged) = Hybrid(ctx, dataSetName, matcher, query, SearchStats.FromQueryString);
+                if (problem != null) return problem;
+                if (merged!.FromDataset.Count > 0)
+                    Response.Headers[QueryParameterResolution.ResponseHeader] = string.Join(", ", merged.FromDataset);
+                if (merged.QueryId != null)
+                    Response.Headers["Indx-Query-Id"] = merged.QueryId;
+                ServerTiming(tStart, tTeam, tDataset, merged.SearchedAt);
+                return Ok(node);
+            }
             var outcome = RunSearch(ctx, dataSetName, matcher, query, SearchStats.FromQueryString);
             if (outcome.Problem != null) return outcome.Problem;
             if (outcome.Refocused is not RefocusOutcome.None)
@@ -112,6 +130,9 @@ namespace IndxServer.Controllers
         /// <para>The engine searches them in one call, at once on the search slots it has free and one
         /// after the other when none is (ISearchEngine.Search(Query[]), 12 Nov 2026); <c>Server-Timing</c>'s
         /// search is the time until the last is answered.</para>
+        /// <para>A search with a <c>vector</c> (and <c>embeddingField</c>) is a hybrid search, merged
+        /// as <c>merge</c> says (<c>wordsFirst</c> when left out, or <c>mixed</c>) and answered as
+        /// <c>search/hybrid</c> answers, in its place in the list.</para>
         /// </summary>
         [KeyAccess(ApiKeyLevel.Search)]
         [HttpPost(DataSetRoute + "/search/multi")]
@@ -131,21 +152,87 @@ namespace IndxServer.Controllers
             if (RequireState(matcher, "Search", SystemState.Ready) is { } stateError)
                 return stateError;
             var tDataset = Stopwatch.GetTimestamp();
-            var outcomes = RunSearches(ctx, dataSetName, [.. queries.Select(query => ((QueryProxy?)query,
-                query == null ? SearchStats.NotRecorded : SearchStats.FromQueryString with
-                {
-                    Count = query.Count, Source = query.Source, Session = query.Session, Actor = query.Actor,
-                }))], out long searching);
+            SearchStats StatsOf(MultiSearchItem? query) => query == null ? SearchStats.NotRecorded : SearchStats.FromQueryString with
+            {
+                Count = query.Count, Source = query.Source, Session = query.Session, Actor = query.Actor,
+            };
+            // A search with a vector is a hybrid search, run on its own below; the others together.
+            static bool IsHybrid(MultiSearchItem? query) => query?.Vector is { Length: > 0 };
+            var outcomes = RunSearches(ctx, dataSetName, [.. queries.Select(query =>
+                IsHybrid(query) ? (null, SearchStats.NotRecorded) : ((QueryProxy?)query, StatsOf(query)))], out long searching);
             var answers = new System.Text.Json.Nodes.JsonArray();
             for (int i = 0; i < queries.Length; i++)
+            {
+                if (IsHybrid(queries[i]))
+                {
+                    var started = Stopwatch.GetTimestamp();
+                    answers.Add(HybridInList(ctx, dataSetName, matcher, queries[i]!, StatsOf(queries[i])));
+                    searching += Stopwatch.GetTimestamp() - started;
+                    continue;
+                }
                 answers.Add(outcomes[i] switch
                 {
                     null => ErrorOf(ApiProblems.InvalidArgument("A search in the list is null.")),
                     { Problem: { } problem } => ErrorOf(problem),
                     var outcome => Answer(ctx, dataSetName, matcher, queries[i], outcome),
                 });
+            }
             ServerTiming(tStart, tTeam, tDataset, searching, queries.Length);
             return Ok(answers);
+        }
+
+        /// <summary>A hybrid search in <see cref="MultiSearch"/>'s list: answered as <see cref="Search"/>
+        /// answers it, with its <c>queryId</c>, or an <c>error</c> in its place with the problem the
+        /// route would have answered.</summary>
+        private System.Text.Json.Nodes.JsonObject HybridInList(TeamContext ctx, string dataSetName, IServerSearchEngine matcher,
+            MultiSearchItem item, SearchStats stats)
+        {
+            var (node, problem, outcome) = Hybrid(ctx, dataSetName, matcher, item, stats);
+            if (problem != null) return ErrorOf(problem);
+            if (outcome!.QueryId != null) node!["queryId"] = outcome.QueryId;
+            return node!;
+        }
+
+        /// <summary>A search with a vector, as <see cref="Search"/> and <see cref="MultiSearch"/> take
+        /// it: the dataset's Embeddable field unless one is named, merged words first unless
+        /// <c>mixed</c> is named. The weighted merge answers in another shape and is
+        /// <c>search/hybrid</c>'s only.</summary>
+        private (System.Text.Json.Nodes.JsonObject? Node, ObjectResult? Problem, SearchOutcome? Outcome) Hybrid(
+            TeamContext ctx, string dataSetName, IServerSearchEngine matcher, SearchRequest item, SearchStats stats)
+        {
+            var kind = string.IsNullOrEmpty(item.Merge) ? HybridMergeKind.WordsFirst : HybridMerge.Parse(item.Merge);
+            if (kind is not (HybridMergeKind.WordsFirst or HybridMergeKind.Mixed))
+                return (null, ApiProblems.InvalidArgument($"merge is wordsFirst or mixed, not '{item.Merge}'."), null);
+            if (EmbeddingFieldOf(matcher, item.EmbeddingField, out var fieldProblem) is not { } field)
+                return (null, fieldProblem, null);
+            var options = mvcJson.Value.JsonSerializerOptions;
+            var query = System.Text.Json.JsonSerializer.Deserialize<HybridSearchRequest>(
+                System.Text.Json.JsonSerializer.Serialize(item, item.GetType(), options), options)!;
+            query.EmbeddingField = field;
+            try
+            {
+                return Merged(ctx, dataSetName, matcher, query, kind.Value, stats);
+            }
+            catch (UnknownFilterException ex) { return (null, ApiProblems.UnknownFilter(ex.Message), null); }
+            catch (InvalidFilterExpressionException ex) { return (null, ApiProblems.InvalidFilterExpression(ex.Expression, ex.Errors), null); }
+            catch (Exception ex) when (ex is UnknownEmbeddingFieldException or ArgumentException or InvalidOperationException)
+            {
+                return (null, ApiProblems.InvalidArgument(ex.Message), null);
+            }
+        }
+
+        /// <summary>The Embeddable field a request means: the one it names, else the dataset's only
+        /// one. Null, with the problem, when the dataset has none, or several and none is named.</summary>
+        private static string? EmbeddingFieldOf(IServerSearchEngine matcher, string? named, out ObjectResult? problem)
+        {
+            problem = null;
+            if (!string.IsNullOrEmpty(named)) return named;
+            var fields = IndxServer.Storage.PersistedEngine.Concrete(matcher)?.EmbeddingFields.Keys.ToArray() ?? [];
+            if (fields.Length == 1) return fields[0];
+            problem = ApiProblems.InvalidArgument(fields.Length == 0
+                ? "The dataset has no Embeddable field."
+                : $"embeddingField is required: the dataset has {fields.Length} ({string.Join(", ", fields)}).");
+            return null;
         }
 
         /// <summary>The most groups one <see cref="GroupedSearch"/> takes.</summary>
@@ -478,9 +565,11 @@ namespace IndxServer.Controllers
             {
                 case UnknownFilterException ex: return Failed(ApiProblems.UnknownFilter(ex.Message));
                 case InvalidFilterExpressionException ex: return Failed(ApiProblems.InvalidFilterExpression(ex.Expression, ex.Errors));
-                // PrepareSorting throws ArgumentException("invalid type") for a SortBy field whose type
+                // A sort naming a field the dataset lacks, or both a field and a position, is an
+                // ArgumentException from the request's own reading (SortOf). PrepareSorting throws one
+                // ("invalid type") for a sort field whose type
                 // is not one it can compare. Reaching it takes a field that is Sortable and untyped, which
-                // the Field setters now refuse and Deserialize strips, and Search nulls a SortBy that is
+                // the Field setters now refuse and Deserialize strips, and Search drops a field sort that is
                 // not Sortable before sorting runs - so this is a guard, not a live path. It is here
                 // because the cost of being wrong is asymmetric: a caller mistake logged as our incident
                 // costs us an alert and tells them nothing. Same mapping fields/configuration already uses.
@@ -496,12 +585,13 @@ namespace IndxServer.Controllers
                 string? minted = null;
                 // The search event is logged server-side - that is what makes the zero-hit list
                 // exist at all - and the minted queryId is what select/convert events reference.
-                // Cost on this path is a struct and a queue append (measured); the optional ?subject= gives per-subject history.
+                // Cost on this path is a struct and a queue append (measured); the query's optional
+                // subject gives per-subject history.
                 if (statistics.Enabled && stats.Record)
                 {
                     var queryId = Guid.NewGuid().ToString("N");
                     minted = queryId;
-                    var subject = Request.Query["subject"].FirstOrDefault();
+                    var subject = query.Subject;
                     // ?session= is any per-page-load random id. It identifies no one; it lets the
                     // rollup see that "o", "os", "osl", "oslo" were one visitor typing one search.
                     var session = stats.Session ?? Request.Query["session"].FirstOrDefault();
@@ -567,9 +657,17 @@ namespace IndxServer.Controllers
         private System.Text.Json.Nodes.JsonObject WithDocuments(Indx.Api.Result result, IServerSearchEngine engine, string[]? fields)
         {
             var node = ToNode(result);
+            node["documents"] = DocumentsOf(engine.GetJsonDataOfKeys(result.Records ?? []), fields);
+            return node;
+        }
+
+        /// <summary>Records' JSON as <c>documents</c> writes them: each an object, null for a record
+        /// gone; with <paramref name="fields"/>, those top-level fields only.</summary>
+        private static System.Text.Json.Nodes.JsonArray DocumentsOf(string[] jsons, string[]? fields)
+        {
             var kept = fields is { Length: > 0 } ? new HashSet<string>(fields, StringComparer.Ordinal) : null;
             var documents = new System.Text.Json.Nodes.JsonArray();
-            foreach (var json in engine.GetJsonDataOfKeys(result.Records ?? []))
+            foreach (var json in jsons)
             {
                 var document = string.IsNullOrEmpty(json) ? null : System.Text.Json.Nodes.JsonNode.Parse(json);
                 if (kept != null && document is System.Text.Json.Nodes.JsonObject whole)
@@ -585,17 +683,20 @@ namespace IndxServer.Controllers
                 }
                 documents.Add(document);
             }
-            node["documents"] = documents;
-            return node;
+            return documents;
         }
 
         /// <summary>Which of the result's records hold cold storage the caller may read, by key, from
         /// the store's memory, as <see cref="ColdValues.AccessFor"/> lets the caller.</summary>
-        private Dictionary<long, string[]> ColdOf(TeamContext ctx, string dataSetName, Indx.Api.Result result)
+        private Dictionary<long, string[]> ColdOf(TeamContext ctx, string dataSetName, Indx.Api.Result result) =>
+            ColdOf(ctx, dataSetName, [.. (result.Records ?? []).Select(r => r.DocumentKey)]);
+
+        /// <summary>As above, for records named by their keys.</summary>
+        private Dictionary<long, string[]> ColdOf(TeamContext ctx, string dataSetName, IReadOnlyList<long> keys)
         {
-            if (IndxServerInternalApi.Manager.Cold is not { } store || result.Records is not { Length: > 0 } records) return [];
+            if (IndxServerInternalApi.Manager.Cold is not { } store || keys.Count == 0) return [];
             if (ColdValues.AccessFor(ApiKeyScope.For(HttpContext), ctx.Role) is not { } access) return [];
-            return store.NamesOf(ctx.OwnerKey, dataSetName, records.Select(r => r.DocumentKey), access);
+            return store.NamesOf(ctx.OwnerKey, dataSetName, keys, access);
         }
 
         /// <summary>The answer with <c>cold</c>, the names each record holds by its key, where any does.</summary>
@@ -635,6 +736,8 @@ namespace IndxServer.Controllers
                 return ApiProblems.InvalidArgument("Vector must be a non-empty float array");
             if (string.IsNullOrEmpty(query.FieldName))
                 return ApiProblems.InvalidArgument("FieldName is required");
+            if (query.SearchWidth is < 0 or > Indx.Embeddings.IEmbeddingIndex.MaxSearchWidth)
+                return ApiProblems.InvalidArgument($"searchWidth is 0 (the default, 50) or from 1 to {Indx.Embeddings.IEmbeddingIndex.MaxSearchWidth}");
             var matcher = IndxServerInternalApi.Manager.ResolveEngine(dataSetName, ctx.OwnerKey);
             if (matcher == null)
                 return ApiProblems.DatasetNotFound(dataSetName);
@@ -670,27 +773,223 @@ namespace IndxServer.Controllers
         }
 
         /// <summary>
-        /// Combines text search with embedding nearest-neighbour search and blends scores.
+        /// Experimental: the records that look most like one record, from the catalogue alone: its
+        /// most distinctive words, searched with BM25F, and the Facetable values it shares, a rare
+        /// value counting more. For "more of this" on a hit, or alternatives on a product page: the
+        /// same names, series and makers (for the same feeling, <c>similar</c>). The record itself is
+        /// never returned; <c>words</c> says which of its words were searched and
+        /// <c>valueFields</c> which fields' values counted.
+        /// <para>Answered as <c>similar</c> answers: <c>records</c> (key and a score from 0 to 1),
+        /// <c>documents</c>, and a <c>queryId</c> (also the <c>Indx-Query-Id</c> header) to send with
+        /// a select or conversion of a record opened from the list. The list is recorded in the
+        /// statistics with the record it was for, as a search is (<c>?session=</c>, <c>?source=</c>,
+        /// <c>?count=false</c>).</para>
         /// </summary>
         [KeyAccess(ApiKeyLevel.Search)]
-        [HttpPost(DataSetRoute + "/search/hybrid")]
-        public ActionResult<Indx.Http.EmbeddingResultEntry[]> HybridSearch(
-            string teamName, string dataSetName, [FromBody] Indx.Http.HybridQueryProxy query)
+        [HttpPost(DataSetRoute + "/more-like-this")]
+        public ActionResult MoreLikeThis(string teamName, string dataSetName, [FromBody] MoreLikeThisRequest request)
         {
             var ctx = ResolveTeam(teamName, out var error);
             if (ctx == null) return error!;
-            if (query?.Vector == null || query.Vector.Length == 0)
+            if (request == null || string.IsNullOrEmpty(request.Key))
+                return ApiProblems.InvalidArgument("key is required");
+            var matcher = IndxServerInternalApi.Manager.ResolveEngine(dataSetName, ctx.OwnerKey);
+            if (matcher == null)
+                return ApiProblems.DatasetNotFound(dataSetName);
+            if (RequireState(matcher, "MoreLikeThis", SystemState.Ready) is { } stateError)
+                return stateError;
+            MoreLikeThisResult result;
+            try
+            {
+                Filter? filter = null;
+                if (!string.IsNullOrWhiteSpace(request.FilterExpression))
+                {
+                    filter = matcher.CreateFilter(request.FilterExpression, out var errors);
+                    if (filter == null)
+                        return ApiProblems.InvalidFilterExpression(request.FilterExpression, errors);
+                }
+                var setup = new MoreLikeThisSetup
+                {
+                    Rows = Math.Clamp(request.Rows, 1, 100),
+                    LastSearchText = request.LastSearchText,
+                    Filter = filter,
+                };
+                if (request.TextWeight is float weight) setup.TextWeight = weight;
+                result = matcher.MoreLikeThis(request.Key, setup);
+            }
+            catch (InvalidFilterExpressionException ex)
+            {
+                return ApiProblems.InvalidFilterExpression(ex.Expression, ex.Errors);
+            }
+            catch (ArgumentException ex)
+            {
+                return ApiProblems.InvalidArgument(ex.Message);
+            }
+            var records = (result.Records ?? []).Select(r => (r.DocumentKey, Key: (string?)matcher.GetKeyText(r.DocumentKey), Score: r.Score / 65535.0)).ToArray();
+            var node = RelatedAnswer(ctx, dataSetName, matcher, "moreLikeThis", request.Key, request.Subject, records,
+                request.IncludeDocuments, request.IncludeFields);
+            node["words"] = new System.Text.Json.Nodes.JsonArray([.. result.Words.Select(w => (System.Text.Json.Nodes.JsonNode?)w)]);
+            node["usedLastSearchText"] = result.UsedLastSearchText;
+            node["valueFields"] = new System.Text.Json.Nodes.JsonArray([.. result.ValueFields.Select(f => (System.Text.Json.Nodes.JsonNode?)f)]);
+            if (result.Reason != null) node["reason"] = System.Text.Json.JsonSerializer.SerializeToNode(result.Reason, mvcJson.Value.JsonSerializerOptions);
+            return Ok(node);
+        }
+
+        /// <summary>
+        /// Experimental: the records nearest to one record by meaning, its own stored vector searched
+        /// in an Embeddable field, the record itself left out. For "you might also like": the same
+        /// feeling, not the same names (for those, <c>more-like-this</c>). No embedding is made, so it
+        /// costs a vector search. <c>embeddingField</c> may be left out when the dataset has one.
+        /// Answered and recorded as <c>more-like-this</c> is, the score the cosine similarity.
+        /// </summary>
+        [KeyAccess(ApiKeyLevel.Search)]
+        [HttpPost(DataSetRoute + "/similar")]
+        public ActionResult Similar(string teamName, string dataSetName, [FromBody] SimilarRequest request)
+        {
+            var ctx = ResolveTeam(teamName, out var error);
+            if (ctx == null) return error!;
+            if (request == null || string.IsNullOrEmpty(request.Key))
+                return ApiProblems.InvalidArgument("key is required");
+            var matcher = IndxServerInternalApi.Manager.ResolveEngine(dataSetName, ctx.OwnerKey);
+            if (matcher == null)
+                return ApiProblems.DatasetNotFound(dataSetName);
+            if (RequireState(matcher, "Similar", SystemState.Ready) is { } stateError)
+                return stateError;
+
+            if (EmbeddingFieldOf(matcher, request.EmbeddingField, out var fieldProblem) is not { } field)
+                return fieldProblem!;
+            var json = matcher.GetJsonDataOfKey(request.Key);
+            if (string.IsNullOrEmpty(json))
+                return ApiProblems.InvalidArgument($"No record has the key '{request.Key}'.");
+            if (VectorIn(json, field) is not { Length: > 0 } vector)
+                return ApiProblems.InvalidArgument($"The record '{request.Key}' has no vector in '{field}'.");
+
+            int rows = Math.Clamp(request.Rows, 1, 100);
+            EmbeddingResultEntry[] nearest;
+            try
+            {
+                nearest = IndxServerInternalApi.Manager.VectorSearch(new VectorQueryProxy
+                {
+                    FieldName = field,
+                    Vector = vector,
+                    MaxResults = rows + 1,
+                    FilterExpression = request.FilterExpression,
+                }, dataSetName, ctx.OwnerKey);
+            }
+            catch (UnknownFilterException ex) { return ApiProblems.UnknownFilter(ex.Message); }
+            catch (InvalidFilterExpressionException ex) { return ApiProblems.InvalidFilterExpression(ex.Expression, ex.Errors); }
+            catch (Exception ex) when (ex is UnknownEmbeddingFieldException or ArgumentException or InvalidOperationException)
+            {
+                return ApiProblems.InvalidArgument(ex.Message);
+            }
+
+            var records = nearest.Where(n => n.Key != request.Key).Take(rows)
+                .Select(n => (n.DocumentKey, Key: (string?)(n.Key ?? matcher.GetKeyText(n.DocumentKey)), Score: (double)n.Score)).ToArray();
+            return Ok(RelatedAnswer(ctx, dataSetName, matcher, "similar", request.Key, request.Subject, records,
+                request.IncludeDocuments, request.IncludeFields));
+        }
+
+        /// <summary>The answer of a related list (<c>more-like-this</c>, <c>similar</c>): the records,
+        /// their documents and the list's query id; the list recorded in the statistics with the
+        /// record it was for, unless the caller said not to count it or statistics are off.</summary>
+        private System.Text.Json.Nodes.JsonObject RelatedAnswer(TeamContext ctx, string dataSetName, IServerSearchEngine matcher,
+            string kind, string key, string? subject, (long DocumentKey, string? Key, double Score)[] records,
+            bool includeDocuments, string[]? includeFields)
+        {
+            var node = new System.Text.Json.Nodes.JsonObject
+            {
+                ["records"] = new System.Text.Json.Nodes.JsonArray([.. records.Select(r => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+                {
+                    ["documentKey"] = r.DocumentKey,
+                    ["key"] = r.Key,
+                    ["score"] = Math.Round(r.Score, 6),
+                })]),
+            };
+            if (includeDocuments)
+                node["documents"] = DocumentsOf(matcher.GetJsonDataOfKeys([.. records.Select(r => r.DocumentKey)]), includeFields);
+
+            var listId = Guid.NewGuid().ToString("N");
+            node["queryId"] = listId;
+            Response.Headers["Indx-Query-Id"] = listId;
+            // An empty list too: a record with nothing to offer beside it is worth knowing.
+            if (statistics.Enabled)
+            {
+                var session = Request.Query["session"].FirstOrDefault();
+                bool counted = !string.Equals(Request.Query["count"].FirstOrDefault()?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+                statistics.Writer!.RecordRelated(new RelatedEventRow(
+                    listId, ctx.OwnerKey, dataSetName, kind, DocumentsController.KeyNumber(matcher, key),
+                    string.Join(",", records.Select(r => r.DocumentKey)),
+                    string.IsNullOrWhiteSpace(subject) ? null : subject,
+                    string.IsNullOrWhiteSpace(session) ? null : session,
+                    StatisticsService.CleanSource(Request.Query["source"].FirstOrDefault()),
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), counted));
+            }
+            return node;
+        }
+
+        /// <summary>The vector a record holds in a field, by its name or a dotted path; null when the
+        /// record has none there or it is not an array of numbers.</summary>
+        private static float[]? VectorIn(string json, string field)
+        {
+            System.Text.Json.Nodes.JsonNode? node = System.Text.Json.Nodes.JsonNode.Parse(json);
+            if (node is System.Text.Json.Nodes.JsonObject whole && whole.ContainsKey(field))
+                node = whole[field];
+            else
+                foreach (var part in field.Split('.'))
+                    node = node is System.Text.Json.Nodes.JsonObject o ? o[part] : null;
+            if (node is not System.Text.Json.Nodes.JsonArray array) return null;
+            var vector = new float[array.Count];
+            for (int i = 0; i < array.Count; i++)
+            {
+                if (array[i] is not System.Text.Json.Nodes.JsonValue value || !value.TryGetValue(out double d)) return null;
+                vector[i] = (float)d;
+            }
+            return vector;
+        }
+
+        /// <summary>
+        /// The text search and the nearest by vector, merged. <c>merge</c> says how: <c>wordsFirst</c>
+        /// (the records holding every word first, the nearest by vector below them; for search as you
+        /// type) or <c>mixed</c> (rank fusion of BM25F alone and the vectors; for descriptions and
+        /// questions), answered as <c>search</c> answers, with the records found by their vector
+        /// alone marked <c>source: "Vector"</c>; or <c>weighted</c>, the default, the scores blended
+        /// by <c>alpha</c>, answered as keys and scores, as this route always has.
+        /// <para>The body is the search's own, with <c>embeddingField</c> and <c>vector</c>: the
+        /// filter, the facet selections and ranges apply to both lists, the search's settings to the
+        /// text, and <c>offset</c> pages through the merged list. The count and the facets are the
+        /// records the text search counts, under either merge: the records only the vectors found are
+        /// shown and not counted, as a search's fill below its counted records. A search with a sort, an empty text or no rows is the text search alone,
+        /// and says so in <c>hybrid</c>.</para>
+        /// </summary>
+        [KeyAccess(ApiKeyLevel.Search)]
+        [HttpPost(DataSetRoute + "/search/hybrid")]
+        [ProducesResponseType(typeof(Indx.Api.Result), StatusCodes.Status200OK)]
+        public ActionResult HybridSearch(string teamName, string dataSetName, [FromBody] HybridSearchRequest query)
+        {
+            var tStart = Stopwatch.GetTimestamp();
+            var ctx = ResolveTeam(teamName, out var error);
+            var tTeam = Stopwatch.GetTimestamp();
+            if (ctx == null) return error!;
+            if (query == null)
+                return ApiProblems.InvalidArgument("Search query body is required");
+            if (HybridMerge.Parse(query.Merge) is not { } kind)
+                return ApiProblems.InvalidArgument($"merge is weighted, wordsFirst or mixed, not '{query.Merge}'.");
+            if (query.Vector == null || query.Vector.Length == 0)
                 return ApiProblems.InvalidArgument("Vector must be a non-empty float array");
-            if (string.IsNullOrEmpty(query.EmbeddingField))
-                return ApiProblems.InvalidArgument("EmbeddingField is required");
             var matcher = IndxServerInternalApi.Manager.ResolveEngine(dataSetName, ctx.OwnerKey);
             if (matcher == null)
                 return ApiProblems.DatasetNotFound(dataSetName);
             if (RequireState(matcher, "HybridSearch", SystemState.Ready) is { } stateError)
                 return stateError;
+            if (EmbeddingFieldOf(matcher, query.EmbeddingField, out var fieldProblem) is not { } field)
+                return fieldProblem!;
+            query.EmbeddingField = field;
+            var tDataset = Stopwatch.GetTimestamp();
             try
             {
-                return IndxServerInternalApi.Manager.HybridSearch(query, dataSetName, ctx.OwnerKey);
+                if (kind == HybridMergeKind.Weighted)
+                    return Ok(IndxServerInternalApi.Manager.HybridSearch(query.ToWeighted(), dataSetName, ctx.OwnerKey));
+                return MergedSearch(ctx, dataSetName, matcher, query, kind, tStart, tTeam, tDataset);
             }
             catch (UnknownFilterException ex)
             {
@@ -715,6 +1014,151 @@ namespace IndxServer.Controllers
                 // vector for it. A caller mistake, not a server fault.
                 return ApiProblems.InvalidArgument(ex.Message);
             }
+        }
+
+        /// <summary>
+        /// <c>wordsFirst</c> and <c>mixed</c>: the text search as the search route runs it (to the
+        /// depth of the page asked for, from the first record), the nearest by vector to the same
+        /// depth under the same filter, the merge, and the page cut from it. The vector search runs
+        /// before the search is recorded, so a vector the field cannot take is refused without a
+        /// search in the statistics.
+        /// </summary>
+        private ActionResult MergedSearch(TeamContext ctx, string dataSetName, IServerSearchEngine matcher,
+            HybridSearchRequest query, HybridMergeKind kind, long tStart, long tTeam, long tDataset)
+        {
+            var (node, problem, outcome) = Merged(ctx, dataSetName, matcher, query, kind, SearchStats.FromQueryString);
+            if (problem != null) return problem;
+            if (outcome!.FromDataset.Count > 0)
+                Response.Headers[QueryParameterResolution.ResponseHeader] = string.Join(", ", outcome.FromDataset);
+            if (outcome.QueryId != null)
+                Response.Headers["Indx-Query-Id"] = outcome.QueryId;
+            ServerTiming(tStart, tTeam, tDataset, outcome.SearchedAt);
+            return Ok(node);
+        }
+
+        /// <summary>A merged hybrid search (words first or mixed), as <c>search/hybrid</c> and a hybrid
+        /// search in <c>search/multi</c> run it: the answer, or the problem a single search answers
+        /// with, and the text search's outcome (its query id, timing and the dataset's parameters).
+        /// Recorded as <paramref name="stats"/> says.</summary>
+        private (System.Text.Json.Nodes.JsonObject? Node, ObjectResult? Problem, SearchOutcome? Outcome) Merged(
+            TeamContext ctx, string dataSetName, IServerSearchEngine matcher, HybridSearchRequest query, HybridMergeKind kind,
+            SearchStats stats)
+        {
+            int rows = query.MaxNumberOfRecordsToReturn, offset = Math.Max(0, query.Offset);
+            string? alone = rows <= 0 ? "no rows were asked for"
+                : string.IsNullOrWhiteSpace(query.Text) ? "the text is empty"
+                : query.Sort != null || !string.IsNullOrEmpty(query.SortBy) ? "a sort was asked for"
+                : null;
+            // The search that counts: the request's own, to the page's depth. Its count and facets are
+            // the answer's under either merge; the records the vectors bring are shown, not counted, as
+            // the records a search fills its page with below the counted ones. Mixed merges another
+            // list, BM25F alone, whose count would be every record holding any word.
+            var text = alone != null ? query : TextSearchOf(query, HybridMergeKind.WordsFirst, offset + rows);
+            if (Objection(text) is { } objection) return (null, objection, null);
+
+            long askedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            IndxServerInternalApi.Searched searched;
+            Result? listed = null;
+            try
+            {
+                var res = IndxServerInternalApi.Manager.Search(text, dataSetName, ctx.OwnerKey, out var filterKey, refocus: false);
+                searched = new(res, filterKey, null);
+                if (alone == null && kind == HybridMergeKind.Mixed)
+                    listed = IndxServerInternalApi.Manager.Search(TextSearchOf(query, kind, offset + rows), dataSetName, ctx.OwnerKey, out _, refocus: false);
+            }
+            catch (Exception ex) when (ex is UnknownFilterException or InvalidFilterExpressionException or ArgumentException)
+            {
+                searched = new(null, null, ex);
+            }
+            if (searched.Error != null)
+                return (null, Finish(ctx, dataSetName, text, stats, askedAt, searched).Problem!, null);
+
+            EmbeddingResultEntry[] nearest = [];
+            if (alone == null)
+                nearest = IndxServerInternalApi.Manager.VectorSearch(new VectorQueryProxy
+                {
+                    FieldName = query.EmbeddingField,
+                    Vector = query.Vector,
+                    MaxResults = offset + rows,
+                    Filter = query.Filter,
+                    FilterParameters = query.FilterParameters,
+                    FilterExpression = HybridMerge.VectorFilterExpression(query,
+                        field => matcher.DocumentFields?.GetField(field)?.Type == System.Text.Json.JsonValueKind.Number),
+                }, dataSetName, ctx.OwnerKey);
+
+            var outcome = Finish(ctx, dataSetName, text, stats, askedAt, searched);
+            if (outcome.Problem != null) return (null, outcome.Problem, null);
+            var result = outcome.Result!;
+
+            var node = ToNode(result);
+            var list = listed ?? result;
+            var listNode = listed != null ? ToNode(listed) : node;
+            List<long> keys;
+            if (alone != null)
+                keys = [.. (result.Records ?? []).Select(r => r.DocumentKey)];
+            else
+                keys = [.. HybridMerge.Merge(kind, HybridMerge.TextOf(list), list.IsFallback,
+                    [.. nearest.Select(n => n.DocumentKey)], offset + rows).Skip(offset).Take(rows)];
+
+            // The text's records as it wrote them; a record only the vectors found, by its key.
+            var textRecords = new Dictionary<long, System.Text.Json.Nodes.JsonNode>();
+            var textMatches = new Dictionary<long, System.Text.Json.Nodes.JsonNode>();
+            if (listNode["records"] is System.Text.Json.Nodes.JsonArray written)
+                foreach (var r in written)
+                    if (r?["documentKey"]?.GetValue<long>() is long k) textRecords.TryAdd(k, r);
+            foreach (var reported in listed != null ? new[] { node, listNode } : [node])
+                if (reported["matchReport"]?["matches"] is System.Text.Json.Nodes.JsonArray matches)
+                    foreach (var m in matches)
+                        if (m?["documentKey"]?.GetValue<long>() is long k) textMatches.TryAdd(k, m);
+            var keyText = nearest.ToDictionary(n => n.DocumentKey, n => n.Key);
+            int byVector = 0;
+            var records = new System.Text.Json.Nodes.JsonArray();
+            foreach (var k in keys)
+            {
+                if (textRecords.TryGetValue(k, out var r)) { records.Add(r.DeepClone()); continue; }
+                byVector++;
+                records.Add(new System.Text.Json.Nodes.JsonObject
+                {
+                    ["documentKey"] = k,
+                    ["key"] = keyText.GetValueOrDefault(k) ?? matcher.GetKeyText(k),
+                    ["score"] = 0,
+                    ["source"] = "Vector",
+                });
+            }
+            node["records"] = records;
+            if (node["matchReport"] is System.Text.Json.Nodes.JsonObject report && report["matches"] is System.Text.Json.Nodes.JsonArray)
+                report["matches"] = new System.Text.Json.Nodes.JsonArray([.. keys.Select(k =>
+                    textMatches.TryGetValue(k, out var m) ? m.DeepClone()
+                        : new System.Text.Json.Nodes.JsonObject { ["documentKey"] = k, ["words"] = new System.Text.Json.Nodes.JsonArray() })]);
+            if (query.IncludeDocuments)
+                node["documents"] = DocumentsOf(matcher.GetJsonDataOfKeys([.. keys]), query.IncludeFields);
+            node["hybrid"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["merge"] = HybridMerge.NameOf(kind),
+                ["byVector"] = byVector,
+                ["textAlone"] = alone,
+            };
+            node = WithCold(node, ColdOf(ctx, dataSetName, keys));
+            return (node, null, outcome);
+        }
+
+        /// <summary>The text search of a merged hybrid search: the request's own, from the first record
+        /// to <paramref name="depth"/>; for <c>mixed</c> BM25F alone, not reranked, as the merge was
+        /// measured with.</summary>
+        private HybridSearchRequest TextSearchOf(HybridSearchRequest query, HybridMergeKind kind, int depth)
+        {
+            var options = mvcJson.Value.JsonSerializerOptions;
+            var text = System.Text.Json.JsonSerializer.Deserialize<HybridSearchRequest>(
+                System.Text.Json.JsonSerializer.Serialize(query, options), options)!;
+            text.Offset = 0;
+            text.MaxNumberOfRecordsToReturn = depth;
+            if (kind == HybridMergeKind.Mixed)
+            {
+                text.Mode = SearchMode.Bm25f;
+                text.Ranking ??= new RankingProxy();
+                text.Ranking.Rerank = false;
+            }
+            return text;
         }
     }
 }

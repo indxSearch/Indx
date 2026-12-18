@@ -503,7 +503,7 @@ namespace IndxServer.Services.SearchOrAsk
         public async Task<IntentOutcome> IntentAsync(string teamId, string dataSetName, IServerSearchEngine engine,
             string text, string clientAddress, CancellationToken ct,
             SearchOrAskSettings? trial = null, Action<JsonObject>? onState = null, SearchOrAskOrigin? origin = null,
-            bool prefetch = false)
+            bool prefetch = false, float[]? vector = null, HybridMergeKind merge = HybridMergeKind.WordsFirst)
         {
             if (!JudgeAvailable) return new IntentOutcome(IntentStatus.Unavailable);
             var settings = trial ?? Settings(teamId, dataSetName);
@@ -556,15 +556,18 @@ namespace IndxServer.Services.SearchOrAsk
 
             var site = SiteDescription(teamId, dataSetName, settings);
             var fields = FieldsFor(teamId, dataSetName, settings, engine);
+            // The page's vector, when the dataset names its field: the judge reads the merged list.
+            var nearest = SearchOrAskHybrid.Nearest(dataSetName, teamId, settings.VectorField, vector, ResultsForJudge, _logger);
             var cacheKey = string.Join('\0', teamId, dataSetName, settings.Kind, judge, site, fields.TitleField,
-                string.Join(',', fields.SectionFields), string.Join(',', fields.SnippetFields), wholeWords ? "whole" : "", Normalise(text));
+                string.Join(',', fields.SectionFields), string.Join(',', fields.SnippetFields), wholeWords ? "whole" : "",
+                nearest != null ? "vector:" + merge : "", Normalise(text));
             if (_cache.TryGetValue(cacheKey, out var hit))
             {
                 // Only the console's tester asks for the state; a cached answer used to come back
                 // without one, and "What the judge was sent" was empty for a text tried before.
                 // The search only when someone reads it: the tester's state.
                 if (onState != null)
-                    onState(State(site, text, Search(engine, dataSetName, teamId, searched, fields, wholeWords: wholeWords)));
+                    onState(State(site, text, Search(engine, dataSetName, teamId, searched, fields, wholeWords: wholeWords, nearest: nearest, merge: merge)));
                 return new IntentOutcome(IntentStatus.Ok, Result(hit[SearchOrAskRecipes.Asking] ?? 0, hit[SearchOrAskRecipes.Answerable], true,
                     criteria: hit[SearchOrAskRecipes.Criteria], finished: hit[SearchOrAskRecipes.Finished], found: hit[SearchOrAskRecipes.Found]));
             }
@@ -575,7 +578,7 @@ namespace IndxServer.Services.SearchOrAsk
             if (!TryTakeBudget(teamId, dataSetName, settings.DailyCallBudget, prefetch ? settings.DailyCallBudget / 5 * 4 : null))
                 return new IntentOutcome(IntentStatus.BudgetSpent, RetryAfterSeconds: SecondsToUtcMidnight());
 
-            var searchedFor = Search(engine, dataSetName, teamId, searched, fields, wholeWords: wholeWords);
+            var searchedFor = Search(engine, dataSetName, teamId, searched, fields, wholeWords: wholeWords, nearest: nearest, merge: merge);
             var state = State(site, text, searchedFor);
             var questions = SearchOrAskRecipes.Questions(settings.Kind, judge);
             onState?.Invoke(state);
@@ -648,9 +651,12 @@ namespace IndxServer.Services.SearchOrAsk
         /// word lookup.</param>
         /// <param name="Met">Per listed record, by key: how the reranker met each query word, and in
         /// which field (Result.MatchReport).</param>
+        /// <param name="ByMeaning">The listed records the page's vector brought and the text did not
+        /// find (SearchOrAskHybrid); null without a vector.</param>
         public sealed record SearchSummary(int Hits, bool CloseMatch, IReadOnlyList<(long Key, string Title, string Section, string Snippet)> Top,
             int? Count = null, string? Match = null, ToleranceCounts? Levels = null,
-            IReadOnlyDictionary<long, IReadOnlyList<IndxServer.Components.Datasets.SearchExplanation.Word>>? Met = null);
+            IReadOnlyDictionary<long, IReadOnlyList<IndxServer.Components.Datasets.SearchExplanation.Word>>? Met = null,
+            IReadOnlySet<long>? ByMeaning = null);
 
         /// <summary>What the search finds for a text, as the judge reads it, for the console's
         /// tester: the hits by title, section and snippet. No model call, so it costs nothing.</summary>
@@ -674,8 +680,11 @@ namespace IndxServer.Services.SearchOrAsk
         /// kept one record on the docs, and not Licensing). The answer model reads the sources and
         /// decides what is relevant, so it gets the best ranked eight either way.</remarks>
         private static SearchSummary Search(IServerSearchEngine engine, string dataSetName, string teamId, string text,
-            SearchOrAskFields fields, int top = ResultsForJudge, bool truncate = true, bool wholeWords = false)
+            SearchOrAskFields fields, int top = ResultsForJudge, bool truncate = true, bool wholeWords = false,
+            IReadOnlyList<long>? nearest = null, HybridMergeKind merge = HybridMergeKind.WordsFirst)
         {
+            // The mixed merge reads BM25F alone, not reranked, as search/hybrid does.
+            var mixed = nearest is { Count: > 0 } && merge == HybridMergeKind.Mixed;
             var result = IndxServerInternalApi.Manager.Search(new QueryProxy
             {
                 Text = text,
@@ -685,7 +694,8 @@ namespace IndxServer.Services.SearchOrAsk
                 // question, its keywords, the context), EditDistance as measured, and no word met as
                 // the start of a longer one (6 Nov 2026; until then the judge forced EditDistance and
                 // every text kept its last word open).
-                Mode = truncate ? null : SearchMode.EditDistance,
+                Mode = mixed ? SearchMode.Bm25f : truncate ? null : SearchMode.EditDistance,
+                Ranking = mixed ? new RankingProxy { Rerank = false } : null,
                 // The page's matching while asking (intrface's STRICT_MATCH): no typo, prefix or joined words.
                 Match = wholeWords ? new MatchProxy { Tolerance = Tolerance.Exact, TypingPrefixFrom = 0, JoinedWords = false }
                     : truncate ? null : new MatchProxy { CursorAt = 0 },
@@ -696,13 +706,22 @@ namespace IndxServer.Services.SearchOrAsk
                 EnableMatchReport = true,
             }, dataSetName, teamId);
             var records = result.Records ?? [];
-            var hits = records.Take(top).Select(r => Describe(engine, r.DocumentKey, fields, SnippetChars, forAnswer: false)).ToList();
+            // With the page's vector: the list the visitor sees, merged as search/hybrid merges it
+            // (HybridMerge): words first, the text's counted records first and the nearest by vector below
+            // them, or both fused on the fallback; mixed, both fused.
+            var keys = nearest is { Count: > 0 }
+                ? HybridMerge.Merge(merge, HybridMerge.TextOf(result), result.IsFallback, nearest, top)
+                : [.. records.Take(top).Select(r => r.DocumentKey)];
+            var fromText = records.Select(r => r.DocumentKey).ToHashSet();
+            var byMeaning = nearest is { Count: > 0 } ? keys.Where(k => !fromText.Contains(k)).ToHashSet() : null;
+            var hits = keys.Select(k => Describe(engine, k, fields, SnippetChars, forAnswer: false)).ToList();
             var met = records.Take(top)
                 .Select(r => (r.DocumentKey, Words: IndxServer.Components.Datasets.SearchExplanation.For(result, r.DocumentKey)))
                 .Where(m => m.Words != null)
                 .ToDictionary(m => m.DocumentKey, m => m.Words!);
             return new SearchSummary(records.Length, result.CountedInList() > 0, hits,
-                result.Count, IndxServer.Components.Datasets.SearchExplanation.MatchKind(result), result.ToleranceCounts, met);
+                result.Count, IndxServer.Components.Datasets.SearchExplanation.MatchKind(result), result.ToleranceCounts, met,
+                byMeaning is { Count: > 0 } ? byMeaning : null);
         }
 
         /// <summary>A record as the models read it: key, title, sections and text. For the judge the
@@ -765,7 +784,7 @@ namespace IndxServer.Services.SearchOrAsk
                 ["match"] = search.Match,
                 ["levels"] = levels,
                 ["closeMatch"] = search.CloseMatch,
-                ["results"] = new JsonArray(search.Top.Select(h => (JsonNode)new JsonObject
+                ["results"] = new JsonArray(search.Top.Select((h, i) => (Index: i, Node: (JsonNode)new JsonObject
                 {
                     ["title"] = h.Title,
                     ["section"] = h.Section,
@@ -773,9 +792,17 @@ namespace IndxServer.Services.SearchOrAsk
                     ["met"] = search.Met?.TryGetValue(h.Key, out var words) == true
                         ? new JsonArray(words.Select(w => (JsonNode)new JsonObject { ["word"] = w.Text, ["how"] = w.Found ? w.How : "not found", ["field"] = w.Field }).ToArray())
                         : null,
-                }).ToArray()),
+                })).Select(r => search.ByMeaning?.Contains(search.Top[r.Index].Key) == true ? WithFoundBy(r.Node) : r.Node).ToArray()),
             };
             return new JsonObject { ["site"] = site, ["request"] = text, ["search"] = searchState };
+        }
+
+        /// <summary>A result the vector search brought, which no query word met: said so, so the judge
+        /// does not read its empty match as a record that has nothing to do with the request.</summary>
+        private static JsonNode WithFoundBy(JsonNode result)
+        {
+            result["foundBy"] = "meaning";
+            return result;
         }
 
         /// <summary>One call off the day's budget. <paramref name="ceiling"/> stops short of it (a
@@ -929,7 +956,8 @@ namespace IndxServer.Services.SearchOrAsk
         /// </summary>
         public async Task AskAsync(string teamId, string dataSetName, IServerSearchEngine engine, string question,
             Func<string, object, Task> send, CancellationToken ct, SearchOrAskSettings? trial = null,
-            string? askId = null, SearchOrAskOrigin? origin = null, IReadOnlyList<AskTurn>? history = null)
+            string? askId = null, SearchOrAskOrigin? origin = null, IReadOnlyList<AskTurn>? history = null, float[]? vector = null,
+            HybridMergeKind merge = HybridMergeKind.WordsFirst)
         {
             history = Conversation(history);
             var started = Stopwatch.GetTimestamp();
@@ -996,7 +1024,10 @@ namespace IndxServer.Services.SearchOrAsk
                     }
                 }
 
-                (var typedSearch, merged) = AnswerSources(engine, dataSetName, teamId, question, fields, history);
+                // The page's vector of the question, when the dataset names its field: the typed
+                // search's sources are the text and the vector search merged.
+                var nearest = SearchOrAskHybrid.Nearest(dataSetName, teamId, settings.VectorField, vector, SourcesForAnswer, _logger);
+                (var typedSearch, merged) = AnswerSources(engine, dataSetName, teamId, question, fields, history, nearest, merge);
                 if (merged.Count == 0)
                 {
                     outcome = "nothingFound";
@@ -1128,9 +1159,10 @@ namespace IndxServer.Services.SearchOrAsk
         /// in a conversation, the previous question's words with this one's, interleaved so each
         /// contributes its best. The typed search comes back too, for its hit count.</summary>
         private static (SearchSummary Typed, List<long> Keys) AnswerSources(IServerSearchEngine engine, string dataSetName, string teamId,
-            string question, SearchOrAskFields fields, IReadOnlyList<AskTurn> history)
+            string question, SearchOrAskFields fields, IReadOnlyList<AskTurn> history, IReadOnlyList<long>? nearest = null,
+            HybridMergeKind merge = HybridMergeKind.WordsFirst)
         {
-            var typedSearch = Search(engine, dataSetName, teamId, question, fields, SourcesForAnswer, truncate: false);
+            var typedSearch = Search(engine, dataSetName, teamId, question, fields, SourcesForAnswer, truncate: false, nearest: nearest, merge: merge);
             var keywords = KeywordsOf(question) is { } k ? Search(engine, dataSetName, teamId, k, fields, SourcesForAnswer, truncate: false).Top : [];
             // A follow-up ("and over HTTP?") names too little to search on alone: the previous
             // question's words and this one's together find what the conversation is about.

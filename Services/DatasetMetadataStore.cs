@@ -116,7 +116,7 @@ namespace IndxServer.Services
         /// <summary>Sets the dataset description and invalidates the cache.</summary>
         public void Save(string teamId, string dataSetName, string description)
         {
-            new Indx.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // ensure base schema exists
+            new IndxServer.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // ensure base schema exists
             EnsureTable();
             using var conn = Connection();
             conn.Open();
@@ -171,7 +171,7 @@ namespace IndxServer.Services
         /// </summary>
         public void SaveKeyField(string teamId, string dataSetName, string keyField)
         {
-            new Indx.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // ensure base schema exists
+            new IndxServer.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // ensure base schema exists
             EnsureTable();
             using var conn = Connection();
             conn.Open();
@@ -222,7 +222,7 @@ namespace IndxServer.Services
         /// <summary>Sets the category field, separator and scope and invalidates the cache.</summary>
         public void SaveCategory(string teamId, string dataSetName, CategorySetting setting)
         {
-            new Indx.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // ensure base schema exists
+            new IndxServer.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // ensure base schema exists
             EnsureTable();
             using var conn = Connection();
             conn.Open();
@@ -268,7 +268,7 @@ namespace IndxServer.Services
         /// <summary>Sets the filter cache of a dataset being created, before its engine is made.</summary>
         public void SaveFilterCacheMB(string teamId, string dataSetName, int megabytes)
         {
-            new Indx.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // ensure base schema exists
+            new IndxServer.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // ensure base schema exists
             EnsureTable();
             using var conn = Connection();
             conn.Open();

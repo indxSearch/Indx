@@ -511,7 +511,7 @@ OAuth users are auto-confirmed. Requires a real email provider when enabled.
 The Indx server is source available, under the [PolyForm Shield License 1.0.0](LICENSE): you may use it, change
 it and run it for any purpose, your business's own included, but not to make a product that competes
 with Indx, such as selling it or a search service built from it. Versions released before
-27 November 2026 were MIT and stay so. The search engine inside it, IndxSearchLib, has its own licence
+27 November 2026 were MIT and stay so. The search engine inside it, the Indx library, has its own licence
 terms, below.
 
 ### The engine's licence
@@ -766,6 +766,6 @@ The test suite lives in the full IndxSolutions repository and is not part of thi
 - [`@indxsearch/intrface`](https://www.npmjs.com/package/@indxsearch/intrface): React search UI components for IndxServer (with [`@indxsearch/systm`](https://www.npmjs.com/package/@indxsearch/systm) and [`@indxsearch/pixl`](https://www.npmjs.com/package/@indxsearch/pixl))
 - [`@indxsearch/indx-types`](https://www.npmjs.com/package/@indxsearch/indx-types): TypeScript types for every request, response and error code
 - [Indx Search skill](https://github.com/indxSearch/skill-indx-search): teaches AI coding agents this API, with the v5 to v6 migration guide
-- [`IndxSearchLib`](https://www.nuget.org/packages/IndxSearchLib): the embedded C# search engine this server is built on
+- [`Indx`](https://www.nuget.org/packages/Indx): the embedded C# search engine this server is built on
 - [Documentation](https://v6.docs.indx.co)
 - [Changelog](CHANGELOG.md) and [release notes](docs/release-notes/)

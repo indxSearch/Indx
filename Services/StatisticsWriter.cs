@@ -49,6 +49,7 @@ namespace IndxServer.Services
         public void RecordAsk(in AskEventRow row) => Enqueue(row);
         public void RecordAskRephrase(in AskRephraseRow row) => Enqueue(row);
         public void RecordBudget(in AskBudgetRow row) => Enqueue(row);
+        public void RecordRelated(in RelatedEventRow row) => Enqueue(row);
 
         private void Enqueue(object row)
         {
@@ -103,6 +104,7 @@ namespace IndxServer.Services
             var asks = new List<AskEventRow>();
             var rephrased = new List<AskRephraseRow>();
             var budget = new List<AskBudgetRow>();
+            var related = new List<RelatedEventRow>();
             while (_queue.TryDequeue(out var row))
             {
                 Interlocked.Decrement(ref _queued);
@@ -117,10 +119,11 @@ namespace IndxServer.Services
                     case AskEventRow a: asks.Add(a); break;
                     case AskRephraseRow r: rephrased.Add(r); break;
                     case AskBudgetRow b: budget.Add(b); break;
+                    case RelatedEventRow l: related.Add(l); break;
                 }
             }
             var count = searches.Count + selects.Count + converts.Count + changes.Count + documents.Count
-                        + intents.Count + asks.Count + rephrased.Count + budget.Count;
+                        + intents.Count + asks.Count + rephrased.Count + budget.Count + related.Count;
             if (count == 0) return;
             // In the order they were asked for: the queue has them as they finished.
             searches.Sort((a, b) => a.Timestamp.CompareTo(b.Timestamp));
@@ -132,6 +135,7 @@ namespace IndxServer.Services
                 store.WriteChanges(changes, documents);
                 store.WriteSearchOrAsk(intents, asks, rephrased);
                 store.WriteBudget(budget);
+                store.WriteRelated(related);
                 Interlocked.Add(ref _flushedTotal, count);
                 Interlocked.Increment(ref _flushes);
                 Interlocked.Add(ref _flushMsTotal, Environment.TickCount64 - started);

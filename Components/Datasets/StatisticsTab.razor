@@ -409,6 +409,60 @@ else
             }
         }
 
+        @if (_section == "related")
+        {
+            <StatGroup Columns="@(RelatedConverts > 0 ? 4 : 3)">
+                <Stat Label="Lists shown" LabelIcon="DatasetIcons.Related" Hint="Lists of related records shown beside a record: More like this (its words and shared values) and Similar items (nearest by meaning)."><ValueContent>@N(RelatedLists)</ValueContent></Stat>
+                <Stat Label="Opened from" LabelIcon="DatasetIcons.ClickThrough" Hint="Share of the lists a record was opened from."><ValueContent>@Pct(RelatedListsOpened, RelatedLists)</ValueContent></Stat>
+                <Stat Label="Avg. position" LabelIcon="DatasetIcons.ClickPosition" Hint="Mean position of the record opened from a list. Lower means the best pick is nearer the start."><ValueContent>@AveragePosition(_relatedKinds.Sum(k => k.PositionSum), RelatedOpens)</ValueContent></Stat>
+                @if (RelatedConverts > 0)
+                {
+                    <Stat Label="Conversions" LabelIcon="DatasetIcons.Conversions" Hint="Conversions the storefront sent with a list's query id."><ValueContent>@N(RelatedConverts)</ValueContent></Stat>
+                }
+            </StatGroup>
+
+            <h3 class="stats-subhead">By kind</h3>
+            <Table Scrollable StickyFirstColumn BleedEnd="calc(var(--page-gutter) + 5px)" AriaLabel="Related lists by kind" Class="stats-table">
+                <thead><tr><th>Kind</th><th class="stats-num">Lists</th><th class="stats-num">Opened from</th><th class="stats-num">Opens</th><th class="stats-num">Avg. position</th>@if (RelatedConverts > 0) { <th class="stats-num">Conversions</th> }</tr></thead>
+                <tbody>
+                    @foreach (var k in _relatedKinds)
+                    {
+                        <tr>
+                            <td>@KindName(k.Kind)</td>
+                            <td class="stats-num">@N(k.Lists)</td>
+                            <td class="stats-num">@Pct(k.ListsOpened, k.Lists)</td>
+                            <td class="stats-num">@N(k.Opens)</td>
+                            <td class="stats-num">@AveragePosition(k.PositionSum, k.Opens)</td>
+                            @if (RelatedConverts > 0) { <td class="stats-num">@N(k.Converts)</td> }
+                        </tr>
+                    }
+                </tbody>
+            </Table>
+
+            <h3 class="stats-subhead">Opened from a list</h3>
+            @if (_relatedPairs.Count == 0)
+            {
+                <p class="stats-empty">No record was opened from a list in this period. Opens arrive when the storefront sends a select with the list's query id to <code>events/select</code>.</p>
+            }
+            else
+            {
+                <Table Scrollable StickyFirstColumn BleedEnd="calc(var(--page-gutter) + 5px)" ResizableColumns ColumnStorageKey="stats:related" AriaLabel="Records opened from a related list" Class="stats-table">
+                    <thead><tr><th data-column="for" data-width="240" data-fill>Related to</th><th data-column="opened" data-width="240">Opened</th><th data-column="kind" data-width="130">Kind</th><th class="stats-num" data-column="opens" data-width="90">Opens</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in _relatedPairs)
+                        {
+                            <tr>
+                                <td>@TitleOf(p.SourceKey)</td>
+                                <td>@TitleOf(p.OpenedKey)</td>
+                                <td>@KindName(p.Kind)</td>
+                                <td class="stats-num">@N(p.Opens)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </Table>
+            }
+        }
+
         @if (_section == "search-or-ask")
         {
             @* Search or ask. The questions the content did not
@@ -1100,6 +1154,7 @@ else
         new("Partial matches", "fuzzy", DatasetIcons.PartialSearch),
         new("Top documents", "documents", DatasetIcons.TopDocuments),
         .. SearchOrAskSection,
+        .. RelatedSection,
         new("Browsing", "browsing", DatasetIcons.Browsing),
         new("Journeys", "journeys", DatasetIcons.Journeys),
         new("Changes", "changes", DatasetIcons.Changes,
@@ -1556,6 +1611,7 @@ else
             _agentSearches = source == null ? store.AgentSearches(team, ds, fromDay, toDay) : 0;
             if (_overview.Converts == 0) _documentsByConverts = false;
             LoadSearchOrAsk(store, team, ds, fromDay, toDay, source);
+            LoadRelated(store, team, ds, fromDay, toDay, source);
             LoadLists(store);
             _topFilters = store.TopFilters(team, ds, fromDay, toDay, 10, source);
             _paths = null;

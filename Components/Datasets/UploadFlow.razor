@@ -39,6 +39,10 @@
         </Alert>
     </div>
 }
+@if (Ctx.ParseReport is { } parseReport)
+{
+    <ParseErrorsAlert Report="parseReport" Operation="@Ctx.ParseReportOperation" />
+}
 @if (Ctx.LoadWarnings is { Count: > 0 } loadWarnings)
 {
     <div class="up-alert up-top16">
@@ -372,6 +376,7 @@ else if (Ctx.IsLoadIndexing)
         Ctx.LoadFailure = null;
         Ctx.AnalyzeNotes = null;
         Ctx.LoadWarnings = null;
+        Ctx.ParseReport = null;
         Ctx.IsUploading = true;
         Ctx.UploadProgress = 0;
         _uploadCts = new CancellationTokenSource();
@@ -407,6 +412,9 @@ else if (Ctx.IsLoadIndexing)
             await Render();
             fs.Position = 0;
             var initError = await Ctx.Engines.InitFromStreamAsync(Ctx.Name, Ctx.TeamId, fs);
+            // Which record the parser could not read, or repaired, and where: Status mirrors
+            // Init's monitor, after a failure too.
+            Ctx.SetParseReport(Ctx.FindEngine()?.Status is { } initStatus ? IndxServer.Services.ParseReport.From(initStatus) : null, "Analyze");
             if (!string.IsNullOrEmpty(initError))
             {
                 Ctx.OperationError = $"Analyze failed: {initError}";
@@ -554,6 +562,7 @@ else if (Ctx.IsLoadIndexing)
             // reach the screen together (EndProgress, in the finally below).
             if (!loadMonitor.Succeeded)
                 Ctx.LoadFailure = DescribeLoadFailure(loadMonitor.ErrorMessage);
+            Ctx.SetParseReport(IndxServer.Services.ParseReport.From(loadMonitor), "Load");
             pollCts.Cancel();
             try { await pollTask; } catch { }
             if (!loadMonitor.Succeeded)

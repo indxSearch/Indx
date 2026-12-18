@@ -26,7 +26,7 @@ namespace IndxServer.Services
     /// global <c>LogManager</c>, so nothing else in the process is reconfigured.</para>
     ///
     /// <para>The history of the file's location on App Service is on <see cref="ResolveLogPath"/>.
-    /// This used to live in the library (<c>Indx.Utilities</c>); see the IndxSearchLib changelog.</para>
+    /// This used to live in the library (<c>Indx.Utilities</c>); see the library's changelog.</para>
     /// </summary>
     public static class ServerLogFile
     {

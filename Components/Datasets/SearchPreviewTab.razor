@@ -485,6 +485,9 @@ else
 
     private IReadOnlyList<FacetPreview.Row>? SearchFacets(string text, FilterState filters)
     {
+        // With no Facetable field there is nothing to count, and the engine refuses an empty
+        // search with facets on, which it reports as the dataset's last error: ask nothing.
+        if (Ctx.SavedFields is { } saved && !saved.Any(f => f.Facetable == true)) return [];
         // Empty text with facets enabled is a valid query: the whole dataset's counts. Every field
         // is counted under all the filters, except that a field with picked values is counted
         // under the others only, so its other values can still be picked (as a shop's panel does):
@@ -579,10 +582,7 @@ else
         {
             Text = text ?? string.Empty, MaxNumberOfRecordsToReturn = PreviewHits, EnableMatchReport = true,
             EnableFacets = string.IsNullOrWhiteSpace(text), FilterExpression = filters.Expression(TypeOf),
-            SortBy = sort?.Field ?? string.Empty, SortAscending = sort?.Ascending ?? false,
-            // A sort picked here is a visitor's sort, as intrface sends it: the boost rules left out,
-            // which would order the list before the field; the bury rules kept.
-            Ranking = sort != null ? new global::Indx.Http.RankingProxy { BoostRules = false } : null,
+            Sort = sort == null ? null : new global::Indx.Http.SortProxy { Field = sort.Field, Ascending = sort.Ascending },
         };
         var result = Ctx.Engines.Search(query, Ctx.Name, Ctx.TeamId);
         var hits = new List<PreviewHit>();

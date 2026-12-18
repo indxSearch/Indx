@@ -21,7 +21,7 @@ internal sealed class InstanceCorsPolicyProvider(
     // Indx-Query-Id must be EXPOSED, not merely sent: a cross-origin client (the storefront) can
     // only read CORS-safelisted response headers, and the statistics select/convert events
     // reference exactly this header's value.
-    private static readonly string[] Exposed = ["Indx-Query-Id", "Indx-Ask-Id", QueryParameterResolution.ResponseHeader];
+    private static readonly string[] Exposed = ["Indx-Query-Id", "Indx-Ask-Id", QueryParameterResolution.ResponseHeader, ParseReport.RepairedRecordsHeader];
 
     private readonly object _lock = new();
     private (int Version, CorsPolicy Policy)? _cached;

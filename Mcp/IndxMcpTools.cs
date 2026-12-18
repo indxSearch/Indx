@@ -501,8 +501,12 @@ namespace IndxServer.Mcp
             if (status.InvalidState) o["invalidState"] = true;
             if (status.InvalidArgument) o["invalidArgument"] = true;
             if (status.UnrecoverableErrors.Count > 0)
-                o["unrecoverableErrors"] = new JsonArray(status.UnrecoverableErrors
-                    .Select(e => (JsonNode?)e.ToString()).ToArray());
+                // The message and, for a record that could not be read, where. ProcessError has no
+                // ToString of its own, so this used to list the type's name.
+                o["unrecoverableErrors"] = new JsonArray(status.UnrecoverableErrors.Take(ParseReport.MaxEntries)
+                    .Select(e => (JsonNode?)(e.ParseError is { } p
+                        ? $"{e.Message} (record {p.RecordIndex}, line {p.LineNumber}, byte {p.BytePositionInLine}, path {p.JsonPath}, {p.ErrorType})"
+                        : e.Message)).ToArray());
 
             // Only readable once the engine exists; skipped rather than failing the whole call.
             try
@@ -685,8 +689,7 @@ namespace IndxServer.Mcp
             {
                 Text = "",
                 MaxNumberOfRecordsToReturn = 1,
-                SortBy = sortable,
-                SortAscending = true,
+                Sort = new SortProxy { Field = sortable },
                 EnableFacets = withFacets,
                 Mode = SearchMode.EditDistance,
             };

@@ -5,7 +5,7 @@ namespace IndxServer.Services
     /// Where the server's two SQLite databases live: identity.db and indx.db.
     ///
     /// <para>This was <c>Indx.Utilities.ConnectionStringHelper</c> until Sep 2026, in the library,
-    /// which made it public API of IndxSearchLib and made the package depend on
+    /// which made it public API of the library and made the package depend on
     /// Microsoft.Extensions.Configuration for the server's sake. The new name, not only the new
     /// namespace, is deliberate: this project also builds against the package, RC260926 still
     /// carries the old type, and Program.cs imports both namespaces.</para>

@@ -1,0 +1,78 @@
+@* Where the parser met a record it could not read, or one it repaired, after an upload's analyze
+   or load: the first few with their place (record, line, byte, path) and kind, the record's text
+   round the place on hover, and "and N more". The full lists are in the dataset's status. Record,
+   line and byte count from 1 here; the HTTP answer counts from 0, as the library does. *@
+@using IndxServer.Services
+
+@if (Entries.Count > 0)
+{
+    <div class="pe-alert">
+        <Alert Variant="@(Failed ? "destructive" : "warning")">
+            <Title>@TitleText</Title>
+            <Description>
+                <ul class="pe-list">
+                    @foreach (var (entry, detail) in Entries.Take(MaxShown))
+                    {
+                        <li>
+                            @if (!string.IsNullOrEmpty(detail.Excerpt))
+                            {
+                                <Tooltip Content="@detail.Excerpt"><span class="pe-place">@Place(detail)</span></Tooltip>
+                            }
+                            else
+                            {
+                                <span class="pe-place">@Place(detail)</span>
+                            }
+                            <span>: @ParseReportEntry.KindText(detail.ErrorType). @Outcome(entry, detail)</span>
+                        </li>
+                    }
+                </ul>
+                @if (Entries.Count > MaxShown || Hidden > 0)
+                {
+                    <p class="pe-more">And @((Entries.Count - Math.Min(Entries.Count, MaxShown) + Hidden).ToString("N0")) more.</p>
+                }
+            </Description>
+        </Alert>
+    </div>
+}
+
+@code {
+    /// <summary>The parser's report of the operation.</summary>
+    [Parameter, EditorRequired] public ParseReport Report { get; set; } = ParseReport.Empty;
+
+    /// <summary>What ran: "Analyze" or "Load".</summary>
+    [Parameter] public string Operation { get; set; } = "Load";
+
+    public const int MaxShown = 3;
+
+    private bool Failed => Report.UnrecoverableErrors.Any(e => e.ParseError != null);
+
+    /// <summary>The unreadable records first, then the repaired ones: those with a place.</summary>
+    private List<(ParseReportEntry Entry, ParseReportDetail Detail)> Entries =>
+        Report.UnrecoverableErrors.Concat(Report.RecoverableErrors)
+            .Where(e => e.ParseError != null)
+            .Select(e => (e, e.ParseError!))
+            .ToList();
+
+    /// <summary>Errors the answer left out past its cap.</summary>
+    private int Hidden => Report.UnrecoverableErrorCount - Report.UnrecoverableErrors.Count;
+
+    private string TitleText => Failed
+        ? $"{Operation} stopped at a record that could not be read"
+        : Report.RepairedRecords == 1
+            ? "1 record was repaired and read"
+            : $"{Report.RepairedRecords:N0} records were repaired and read";
+
+    private static string Place(ParseReportDetail d)
+    {
+        var place = $"Record {d.RecordIndex + 1:N0}";
+        if (d.LineNumber is long line) place += $", line {line + 1:N0}";
+        if (d.BytePositionInLine is long pos) place += $", byte {pos + 1:N0}";
+        if (!string.IsNullOrEmpty(d.JsonPath)) place += $", at {d.JsonPath}";
+        return place;
+    }
+
+    private static string Outcome(ParseReportEntry entry, ParseReportDetail d) =>
+        !d.WasSanitized ? "Not repaired."
+        : entry.Count > 1 ? $"Repaired, as were {entry.Count - 1:N0} more like it."
+        : "Repaired.";
+}

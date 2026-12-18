@@ -76,6 +76,15 @@ namespace IndxServer.Components.Datasets
                 if (imp.IndexSizes != null) existing.IndexSizes = (int[])imp.IndexSizes.Clone();
                 if (imp.NumberOfStartCharacters.HasValue) existing.NumberOfStartCharacters = imp.NumberOfStartCharacters;
                 if (imp.NumberOfStopCharacters.HasValue) existing.NumberOfStopCharacters = imp.NumberOfStopCharacters;
+                if (imp.PositionName != null)
+                {
+                    existing.PositionName = imp.PositionName;
+                    existing.Coordinate = imp.Coordinate;
+                    existing.PositionFormat = imp.PositionFormat;
+                    existing.CoordinateOrder = imp.CoordinateOrder;
+                    existing.CoordinateSystem = imp.CoordinateSystem;
+                    existing.KeepZero = imp.KeepZero;
+                }
                 matched++;
             }
 

@@ -102,7 +102,7 @@ namespace IndxServer.Services
 
     /// <summary>
     /// The server's table of cold storage in indx.db, opened as the other stores open it (a
-    /// connection of its own, <see cref="Indx.Storage.SqLiteManager"/> only to make sure the base schema is there),
+    /// connection of its own, <see cref="IndxServer.Storage.SqLiteManager"/> only to make sure the base schema is there),
     /// so the library's store of the records is not touched. A dataset's items go with it on delete,
     /// rename and transfer, called where <see cref="IndxServer.Engine.IndxServerInternalApi"/> calls
     /// the other stores; a record's when the server deletes the record, and a read leaves out the
@@ -355,7 +355,7 @@ namespace IndxServer.Services
         /// </summary>
         public WriteOutcome Put(ColdItem item, long? ifVersion, out ColdItem? stored, out string? objection)
         {
-            new Indx.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // the base schema
+            new IndxServer.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // the base schema
             EnsureTable();
             using var conn = Connection();
             conn.Open();
@@ -453,7 +453,7 @@ namespace IndxServer.Services
             // after, row by row, with its failures swallowed: a failure midway left the source's
             // share half pruned behind an answer that said nothing of it.
             var outcomes = new List<(ColdItem, WriteOutcome, string?)>(items.Count);
-            new Indx.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // the base schema
+            new IndxServer.Storage.SqLiteManager(DbPath, createOrOpenDatabase: true); // the base schema
             EnsureTable();
             using var conn = Connection();
             conn.Open();

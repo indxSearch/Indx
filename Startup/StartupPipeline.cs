@@ -335,7 +335,7 @@ internal static class StartupPipeline
             // Said in the log before it starts, with the file's size: until 2.0.0 it ran silent, and on a
             // large store under IIS it looked like a hang (web.config gives the start an hour for it).
             var schemaLog = app.Services.GetRequiredService<ILogger<Program>>();
-            var schemaManager = new Indx.Storage.SqLiteManager(searchConnectionString);
+            var schemaManager = new IndxServer.Storage.SqLiteManager(searchConnectionString);
             var schemaWatch = System.Diagnostics.Stopwatch.StartNew();
             if (schemaManager.DatabaseExists() && SearchStoreIsBeforeDataSetIds(searchDbPath))
             {
@@ -352,7 +352,7 @@ internal static class StartupPipeline
             Console.WriteLine($"✓ Search system initialized at: {searchDbPath}");
 
             // Ensure the DataSetAccess table exists for existing databases (idempotent).
-            var accessTableManager = new Indx.Storage.SqLiteManager(searchConnectionString);
+            var accessTableManager = new IndxServer.Storage.SqLiteManager(searchConnectionString);
             if (accessTableManager.DatabaseExists())
             {
                 accessTableManager.EnsureDataSetAccessTableExists();
@@ -431,13 +431,10 @@ internal static class StartupPipeline
             }
             else if (Directory.Exists(DataPaths.Current))
             {
-                var licenses = Directory.GetFiles(DataPaths.Current, "*.license");
-                if (licenses.Length > 0)
+                // The same choice the engines are given (IndxServerInternalApi.GetLicensePath).
+                var selectedLicense = IndxServerInternalApi.PickLicense(Directory.GetFiles(DataPaths.Current, "*.license"));
+                if (selectedLicense != null)
                 {
-                    // Prefer company licenses over developer licenses (same logic as GetLicensePath)
-                    var companyLicense = licenses.FirstOrDefault(l =>
-                        !Path.GetFileName(l).Equals("indx-developer.license", StringComparison.OrdinalIgnoreCase));
-                    var selectedLicense = companyLicense ?? licenses[0];
                     detectedLicenseFile = Path.GetFileName(selectedLicense);
                     Console.WriteLine($"✓ Using license file: {selectedLicense}");
                 }
@@ -455,7 +452,7 @@ internal static class StartupPipeline
             // Count users and datasets for summary
             try
             {
-                var sqLiteManager = new Indx.Storage.SqLiteManager(searchConnectionString);
+                var sqLiteManager = new IndxServer.Storage.SqLiteManager(searchConnectionString);
                 if (sqLiteManager.DatabaseExists())
                 {
                     var users = sqLiteManager.GetUsers();
@@ -532,7 +529,7 @@ internal static class StartupPipeline
 
     /// <summary>
     /// Whether the search database is in the shape before 2.0.0 (a DataSet table without an Id
-    /// column), the one IndxSearchLib 6.0.0 converts on opening. Read here, without the library, so the
+    /// column), the one the library converts on opening since 2.0.0. Read here, without the library, so the
     /// log can say a long conversion is starting before it does.
     /// </summary>
     private static bool SearchStoreIsBeforeDataSetIds(string? dbPath)

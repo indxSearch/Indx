@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 using Indx.Api;
 using Indx.Http;
 using Indx.Embeddings;
-using Indx.Storage;
+using IndxServer.Storage;
 using IndxServer.Models;
 namespace IndxServer.Engine
 {
@@ -26,7 +26,7 @@ namespace IndxServer.Engine
         /// read as pinned and had no synonyms. Throws <see cref="ShadowBusyException"/> while a
         /// rebuild runs: its engine would be swapped into an instance no longer in the registry.
         /// </summary>
-        public IServerSearchEngine? FindSearchEngineForInit(string dataSetName, string teamId)
+        public Storage.PersistedEngine? FindSearchEngineForInit(string dataSetName, string teamId)
         {
             var matcher = FindInstance(dataSetName, teamId);
             if (matcher == null)
@@ -38,7 +38,7 @@ namespace IndxServer.Engine
             DisposeDataSetInstance(dataSetName, teamId);
             return FindInstance(dataSetName, teamId);
         }
-        public IServerSearchEngine? FindSearchEngine(string dataSetName, string teamId)
+        public Storage.PersistedEngine? FindSearchEngine(string dataSetName, string teamId)
         {
             return FindInstance(dataSetName, teamId);
         }
@@ -180,24 +180,57 @@ namespace IndxServer.Engine
             var dataDir = IndxServer.Services.DataPaths.Current;
             if (Directory.Exists(dataDir))
             {
-                var licenses = Directory.GetFiles(dataDir, "*.license");
-                if (licenses.Length > 0)
-                {
-                    // Prefer company licenses over developer licenses
-                    // (company licenses typically have company names, not "developer")
-                    var companyLicense = licenses.FirstOrDefault(l =>
-                        !Path.GetFileName(l).Equals("indx-developer.license", StringComparison.OrdinalIgnoreCase));
-
-                    if (companyLicense != null)
-                        return Path.GetFullPath(companyLicense);
-
-                    // Fall back to first license found
-                    return Path.GetFullPath(licenses[0]);
-                }
+                var chosen = PickLicense(Directory.GetFiles(dataDir, "*.license"));
+                if (chosen != null)
+                    return Path.GetFullPath(chosen);
             }
 
             // No license found - return empty string (100k document limit)
             return string.Empty;
+        }
+
+        /// <summary>
+        /// The licence file to use among those in the data folder, or null when there is none.
+        /// The engine reads one format: the signed licence (one line of text) on the native
+        /// engine, the older binary format otherwise. A file of the format the engine reads comes
+        /// first, so an older licence left beside a new one is never the one chosen. Among those,
+        /// a company licence comes before indx-developer.license, and then the names in order,
+        /// so the choice does not depend on the order the folder lists them in.
+        /// </summary>
+        internal static string? PickLicense(IEnumerable<string> files) =>
+            files
+                .OrderBy(f => IsSignedLicense(f) == EngineReadsSignedLicences ? 0 : 1)
+                .ThenBy(f => Path.GetFileName(f).Equals("indx-developer.license", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                .ThenBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault();
+
+        /// <summary>Whether the engine this server is built on reads the signed licence format.</summary>
+        internal static bool EngineReadsSignedLicences =>
+#if INDX_RUST_ENGINE
+            true;
+#else
+            false;
+#endif
+
+        /// <summary>
+        /// Whether a file holds a signed licence: one line of two base64url parts joined by a dot.
+        /// The older format is binary. Reads at most 64 KB; a file that cannot be read is not one.
+        /// </summary>
+        internal static bool IsSignedLicense(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists || info.Length == 0 || info.Length > 65536) return false;
+                var text = File.ReadAllText(path).Trim();
+                int dot = text.IndexOf('.');
+                if (dot <= 0 || dot == text.Length - 1 || text.IndexOf('.', dot + 1) >= 0) return false;
+                foreach (var c in text)
+                    if (!(char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_' || c == '.')) return false;
+                return true;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
         /// <summary>
         /// After Loading, insertions and deletions call this function
@@ -392,7 +425,7 @@ namespace IndxServer.Engine
         /// </remarks>
         internal async Task<string?> InitFromStreamAsync(string dataSetName, string teamId, Stream jsonStream)
         {
-            IServerSearchEngine? engine;
+            Storage.PersistedEngine? engine;
             try { engine = FindSearchEngineForInit(dataSetName, teamId); }
             catch (ShadowBusyException ex) { return ex.Message; }
             if (engine == null)
@@ -406,7 +439,7 @@ namespace IndxServer.Engine
                     : monitor.ErrorMessage;
             if (engine.DocumentFields == null)
                 return "Analyze returned no fields";
-            engine.Persistence?.SaveDocumentFields(engine.DocumentFields.GetSerialized());
+            engine.Persistence.SaveDocumentFields(engine.DocumentFields.GetSerialized());
             return null;
         }
 
@@ -1042,13 +1075,13 @@ namespace IndxServer.Engine
         {
             try
             {
-                var engine = ResolveEngine(dataSetName, teamId) as SearchEngine;
+                var engine = Storage.PersistedEngine.Concrete(ResolveEngine(dataSetName, teamId));
                 if (engine == null)
                     return [];
                 if (!engine.EmbeddingFields.TryGetValue(query.FieldName, out var index))
                     throw new UnknownEmbeddingFieldException(query.FieldName, engine.EmbeddingFields.Keys);
                 Filter? filter = ResolveRequestFilter(engine, query.Filter, query.FilterExpression, query.FilterParameters);
-                var results = index.Search(query.Vector, query.MaxResults, filter);
+                var results = index.Search(query.Vector, query.MaxResults, filter, query.SearchWidth);
                 return results.Select(r => new EmbeddingResultEntry(r.documentKey, r.score) { Key = engine.GetKeyText(r.documentKey) }).ToArray();
             }
             catch (Exception ex) when (ex is UnknownFilterException or InvalidFilterExpressionException)
@@ -1073,7 +1106,7 @@ namespace IndxServer.Engine
         {
             try
             {
-                var engine = ResolveEngine(dataSetName, teamId) as SearchEngine;
+                var engine = Storage.PersistedEngine.Concrete(ResolveEngine(dataSetName, teamId));
                 if (engine == null)
                     return [];
                 if (!engine.EmbeddingFields.TryGetValue(query.EmbeddingField, out var index))
@@ -1152,10 +1185,8 @@ namespace IndxServer.Engine
             catch (KeyNotFoundException) { return false; }
         }
 
-        private bool SetSynonymsOn(IServerSearchEngine engine, string dataSetName, string teamId, SynonymList? list)
+        private bool SetSynonymsOn(Storage.PersistedEngine engine, string dataSetName, string teamId, SynonymList? list)
         {
-            if (engine.Persistence == null)
-                return false;
             // Every path to a synonym change lands here (HTTP, console, copy from another
             // dataset). A replace restores the stored list directly and is not a change.
             int entriesBefore = engine.SynonymList?.Entries.Count ?? 0;
@@ -2055,12 +2086,57 @@ namespace IndxServer.Engine
             return filter;
         }
 
+        /// <summary>The sort or tie-break a request asks for, or null for none; a 400
+        /// (ArgumentException) for one that names both a field and a position, or a field the
+        /// dataset does not have. A position is checked by the search, which refuses one the
+        /// dataset does not have.</summary>
+        internal static SortKey? SortOf(SortProxy? sort, IServerSearchEngine engine, string name = "sort")
+        {
+            if (sort == null || (string.IsNullOrEmpty(sort.Field) && string.IsNullOrEmpty(sort.Position)))
+                return null;
+            if (!string.IsNullOrEmpty(sort.Field) && !string.IsNullOrEmpty(sort.Position))
+                throw new ArgumentException($"{name} takes a field or a position, not both.");
+            if (!string.IsNullOrEmpty(sort.Position))
+                return new DistanceSort(sort.Position, new GeoPosition(sort.Latitude, sort.Longitude), sort.PrecisionMeter);
+            var field = engine.DocumentFields?.GetField(sort.Field!)
+                ?? throw new ArgumentException($"{name}.field '{sort.Field}' is not a field of the dataset.");
+            return new FieldSort(field, sort.Ascending);
+        }
+
+        /// <summary>The sort a request sends: <c>sort</c>, or its short form <c>sortBy</c> and
+        /// <c>sortAscending</c>; both is a 400.</summary>
+        internal static SortProxy? SortSent(QueryProxy request)
+        {
+            if (string.IsNullOrEmpty(request.SortBy))
+                return request.Sort;
+            if (request.Sort != null)
+                throw new ArgumentException("sort and sortBy say the same: send one.");
+            return new SortProxy { Field = request.SortBy, Ascending = request.SortAscending };
+        }
+
+        /// <summary>The tie-break a search runs with: the request's when it sends one (an empty one
+        /// is none), else the dataset's. The dataset's names a field that a replace may have taken
+        /// away; one the dataset no longer has is no tie-break, never a 400 for every search.</summary>
+        internal static SortKey? TieBreakOf(SortProxy? sent, SortProxy? dataset, IServerSearchEngine engine)
+        {
+            if (sent != null)
+                return SortOf(sent, engine, "ranking.tieBreak");
+            try
+            {
+                return SortOf(dataset, engine, "ranking.tieBreak");
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
         private Query FromQueryProxy(QueryProxy queryProxy, IServerSearchEngine engine, string teamId, string dataSetName)
         {
             // Each value: the request's if it sent one, else the dataset's query parameters, else
             // the engine default. The engine always gets the complete parts.
-            var resolved = Services.QueryParameterResolution.Resolve(queryProxy,
-                _queryParameterStore?.Load(teamId, dataSetName));
+            var datasetParameters = _queryParameterStore?.Load(teamId, dataSetName);
+            var resolved = Services.QueryParameterResolution.Resolve(queryProxy, datasetParameters);
             Query query = new Query(queryProxy.Text, queryProxy.MaxNumberOfRecordsToReturn)
             {
                 LogPrefix = queryProxy.LogPrefix,
@@ -2072,13 +2148,13 @@ namespace IndxServer.Engine
                 CollapseBy = queryProxy.CollapseBy ?? [],
                 FacetValueLimit = queryProxy.FacetValueLimit,
                 Offset = queryProxy.Offset,
-                SortAscending = queryProxy.SortAscending,
-                SortBy = queryProxy.SortBy != null ? engine.DocumentFields.GetField(queryProxy.SortBy) : null,
+                Sort = SortOf(SortSent(queryProxy), engine),
                 TimeOutLimitMilliseconds = queryProxy.TimeOutLimitMilliseconds
             };
             query.Match = resolved.Match;
             query.Candidates = resolved.Candidates;
             query.Ranking = resolved.Ranking;
+            query.Ranking.TieBreak = TieBreakOf(queryProxy.Ranking?.TieBreak, datasetParameters?.Ranking?.TieBreak, engine);
             var ranking = queryProxy.Ranking;
             // Null is no filter, which a new query already has: Query.Filter is declared non-null.
             if (ResolveRequestFilter(engine, queryProxy.Filter, queryProxy.FilterExpression, queryProxy.FilterParameters) is { } requestFilter)
@@ -2098,8 +2174,8 @@ namespace IndxServer.Engine
 
             // The client's boosts merged with the dataset's stored, currently active boost rules,
             // which apply to every search (6.0: until then only with the client's EnableBoost)
-            // unless it sends ranking.boostRules false: a sort the visitor chose, where the rules
-            // would order the list before the field. Any key may ask; it changes the order only.
+            // unless it sends ranking.boostRules false: a preview without the rules, or a measure of
+            // what they do. Any key may ask; it changes the order only.
             var merged = new List<Boost>();
             if (ranking?.Boosts != null)
                 for (int i = 0; i < ranking.Boosts.Length; i++)
@@ -2165,7 +2241,7 @@ namespace IndxServer.Engine
         /// Returns the engine for a team-owned dataset, or null if the dataset doesn't exist.
         /// Authorization is the controller's responsibility (team membership) — this only resolves.
         /// </summary>
-        internal IServerSearchEngine? ResolveEngine(string dataSetName, string teamId)
+        internal Storage.PersistedEngine? ResolveEngine(string dataSetName, string teamId)
         {
             var instance = GetOrCreateInstance(dataSetName, teamId);
             var engine = instance?.theInstance;
@@ -2272,7 +2348,7 @@ namespace IndxServer.Engine
             return "Team:" + TeamLabel(teamId) + " dataSet:" + dataSetName + " ";
         }
 
-        private IServerSearchEngine? FindInstance(string dataSetName, string teamId)
+        private Storage.PersistedEngine? FindInstance(string dataSetName, string teamId)
         {
             return GetOrCreateInstance(dataSetName, teamId)?.theInstance;
         }
@@ -2295,15 +2371,14 @@ namespace IndxServer.Engine
                     return null;
 
                 var licensePath = GetLicensePath();
-                var matcher = new SearchEngine(
+                // The engine with the dataset's store beside it: the engine holds no connection,
+                // the store is written after it (Storage.PersistedEngine).
+                var matcher = new Storage.PersistedEngine(new SearchEngine(
                     MakeLogPrefix(teamId, dataSetName),
                     _loggerFactory,
                     ConfigurationFor(configuration, dataSetName, teamId),
                     licensePath,
-                    FilterCacheMBFor(dataSetName, teamId))
-                {
-                    Persistence = persistence
-                };
+                    FilterCacheMBFor(dataSetName, teamId)), persistence);
 
                 // The dataset's synonym list is engine configuration, so it is restored here — the
                 // one place an engine is built — rather than looked up per search. A stored list
@@ -2365,7 +2440,7 @@ namespace IndxServer.Engine
         /// visible, and answer a search from an engine that looks empty: HTTP 200,
         /// no timeout, no records. x86 hides this; ARM64 does not.
         /// </summary>
-        internal volatile IServerSearchEngine? theInstance;
+        internal volatile Storage.PersistedEngine? theInstance;
             // Identity, kept so the idle sweeper can call DisposeDataSetInstance (the dictionary key
             // teamId+dataSetName is a non-reversible concatenation).
             internal string DataSetName = string.Empty;

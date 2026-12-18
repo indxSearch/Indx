@@ -13,10 +13,10 @@
 		<DocumentationFile>IndxServer.xml</DocumentationFile>
 
 		<!-- Versioning (Semantic Versioning: MAJOR.MINOR.PATCH-PRERELEASE) -->
-		<Version>2.0.1</Version>
-		<AssemblyVersion>2.0.1.0</AssemblyVersion>
-		<FileVersion>2.0.1.0</FileVersion>
-		<InformationalVersion>2.0.1</InformationalVersion>
+		<Version>2.1.0</Version>
+		<AssemblyVersion>2.1.0.0</AssemblyVersion>
+		<FileVersion>2.1.0.0</FileVersion>
+		<InformationalVersion>2.1.0</InformationalVersion>
 
 		<!-- License Information -->
 		<PackageLicenseFile>LICENSE</PackageLicenseFile>
@@ -31,7 +31,7 @@
 		<!-- The vector graph in the Indx library is a port of code from FAISS (MIT) and hnswlib
 		     (Apache 2.0), and both licences ask that their text goes with every copy. A published
 		     server is a copy, whichever way the library is referenced, so the texts ship in its
-		     output. They are copies of Indx/THIRD-PARTY-NOTICES.md and Indx/ThirdParty/*, kept
+		     output. They are copies of the library's THIRD-PARTY-NOTICES.md and ThirdParty/*, kept
 		     here because this folder is all the public repository gets;
 		     PublicTreeTests.TheThirdPartyLicenceTexts_AreTheLibrarysOwn fails when they differ. -->
 		<None Update="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -73,20 +73,28 @@
 		<PackageReference Include="Asp.Versioning.Mvc" Version="10.2.1" />
 		<PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.2.1" />
 		<PackageReference Include="Azure.Communication.Email" Version="1.1.0" />
-		<PackageReference Include="Microsoft.AspNetCore.Authentication.Google" Version="10.0.13" />
-		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.13" />
-		<PackageReference Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" Version="10.0.13" />
-		<PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.13" />
-		<PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.13" />
-		<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.13" />
-		<PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="10.0.13" />
+		<PackageReference Include="Microsoft.AspNetCore.Authentication.Google" Version="10.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" Version="10.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
+		<!-- Named directly so the fixed version wins: JwtBearer and OpenIdConnect pull Microsoft.IdentityModel 8.19.2, which still asks for 10.0.2 (GHSA-jhxf-6qff-p2jg). -->
+		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="10.0.16" />
 		<PackageReference Include="Microsoft.ApplicationInsights.AspNetCore" Version="3.2.0" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13">
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.13" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.13">
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+		<!-- The dataset store (Storage/SqLiteManager, Persistence) is the server's since 17 Dec 2026;
+		     it was the library's, which brought these two in. Microsoft.Data.Sqlite 10.0.x pulls
+		     SQLitePCLRaw 2.1.11, whose bundled e_sqlite3 has a high-severity advisory
+		     (GHSA-2m69-gcr7-jv3q); the patched 3.0.x bundle is named directly to override it. -->
+		<PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+		<PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.16">
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
@@ -97,7 +105,7 @@
 		<PackageReference Include="NLog.Extensions.Logging" Version="6.2.2" />
 		<PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
 		<PackageReference Include="Swashbuckle.AspNetCore.Swagger" Version="10.3.1" />
-		<PackageReference Include="System.ServiceModel.Syndication" Version="10.0.13" />
+		<PackageReference Include="System.ServiceModel.Syndication" Version="10.0.16" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -118,24 +126,59 @@
 	</ItemGroup>
 
 	<!-- ===== Indx engine reference selection =====
-	     Three modes, resolved into $(IndxReferenceMode):
-	       Source  - ProjectReference to ..\Indx (full IndxSolutions checkout). Default for us.
-	       NuGet   - obfuscated IndxSearchLib package. Default for the public IndxServer repo.
-	       LocalDll- a local obfuscated Indx.dll next to this .csproj. Testing only; opt-in.
-	     Auto-detect: if the Indx source project is present we default to Source, otherwise NuGet.
-	     Override explicitly with:  -p:IndxFromNuGet=true   or   -p:IndxFromLocalDll=true  -->
+	     Five modes, resolved into $(IndxReferenceMode):
+	       Rust    - the Rust core: ProjectReference to ..\dotnet\Indx and the native
+	                 library from ..\core\target\release. Default where the checkout has it.
+	       Source  - ProjectReference to ..\reference\Indx, the C# reference library (assembly
+	                 Indx.Reference; a full checkout).
+	       NuGet   - the Indx package: the engine with its native library for every platform, so a
+	                 publish runs on Windows, Linux and macOS. Default for the public IndxServer
+	                 repo; version $(IndxPackageVersion).
+	       External- the reference comes from a targets file outside this folder,
+	                 -p:IndxEngineTargets=<path>. Opt-in, for builds this repository does not describe.
+	       LocalDll- a local Indx.dll next to this .csproj. Testing only; opt-in.
+	     Auto-detect: Rust if its wrapper is present, else Source if the C# reference project is, else NuGet.
+	     Override explicitly with:  -p:IndxFromSource=true   -p:IndxFromNuGet=true
+	                                -p:IndxEngineTargets=<path> -p:IndxFromLocalDll=true
+	     (-p:IndxFromIndxCore=true, the package's preview name, is the same as IndxFromNuGet.) -->
 	<PropertyGroup>
-	  <IndxReferenceMode Condition="'$(IndxFromLocalDll)' == 'true'">LocalDll</IndxReferenceMode>
+	  <IndxReferenceMode Condition="'$(IndxReferenceMode)' == '' And '$(IndxEngineTargets)' != ''">External</IndxReferenceMode>
+	  <IndxReferenceMode Condition="'$(IndxReferenceMode)' == '' And '$(IndxFromIndxCore)' == 'true'">NuGet</IndxReferenceMode>
+	  <IndxReferenceMode Condition="'$(IndxReferenceMode)' == '' And '$(IndxFromLocalDll)' == 'true'">LocalDll</IndxReferenceMode>
 	  <IndxReferenceMode Condition="'$(IndxReferenceMode)' == '' And '$(IndxFromNuGet)' == 'true'">NuGet</IndxReferenceMode>
-	  <IndxReferenceMode Condition="'$(IndxReferenceMode)' == '' And Exists('../Indx/Indx.csproj')">Source</IndxReferenceMode>
+	  <IndxReferenceMode Condition="'$(IndxReferenceMode)' == '' And '$(IndxFromSource)' == 'true'">Source</IndxReferenceMode>
+	  <IndxReferenceMode Condition="'$(IndxReferenceMode)' == '' And Exists('../dotnet/Indx/Indx.csproj')">Rust</IndxReferenceMode>
+	  <IndxReferenceMode Condition="'$(IndxReferenceMode)' == '' And Exists('../reference/Indx/Indx.Reference.csproj')">Source</IndxReferenceMode>
 	  <IndxReferenceMode Condition="'$(IndxReferenceMode)' == ''">NuGet</IndxReferenceMode>
 	</PropertyGroup>
+
+	<!-- Rust core: the wrapper (the same namespaces and types as Indx.dll), Utilities for
+	     Indx.Utilities, and the native library beside the program in build and publish output.
+	     INDX_RUST_ENGINE compiles Engine/RustEngineNotice.cs. SOURCE_BUILD as for Source: no
+	     licence limit is applied. -->
+	<PropertyGroup Condition="'$(IndxReferenceMode)' == 'Rust'">
+	  <DefineConstants>$(DefineConstants);SOURCE_BUILD;INDX_RUST_ENGINE</DefineConstants>
+	  <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+	  <IndxRustRelease>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../core/target/release'))</IndxRustRelease>
+	  <IndxRustNativeName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libindx_ffi.dylib</IndxRustNativeName>
+	  <IndxRustNativeName Condition="$([MSBuild]::IsOSPlatform('Windows'))">indx_ffi.dll</IndxRustNativeName>
+	  <IndxRustNativeName Condition="'$(IndxRustNativeName)' == ''">libindx_ffi.so</IndxRustNativeName>
+	  <IndxRustNative>$(IndxRustRelease)/$(IndxRustNativeName)</IndxRustNative>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(IndxReferenceMode)' == 'Rust'">
+	  <ProjectReference Include="..\dotnet\Indx\Indx.csproj" />
+	  <ProjectReference Include="..\Utilities\Utilities.csproj" />
+	  <None Include="$(IndxRustNative)" Link="$(IndxRustNativeName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+	</ItemGroup>
+	<Target Name="IndxRustNativeLibraryPresent" BeforeTargets="ResolveReferences;Build" Condition="'$(IndxReferenceMode)' == 'Rust'">
+	  <Error Condition="!Exists('$(IndxRustNative)')" Text="IndxServer is built on the Rust core, and its native library $(IndxRustNative) is missing and cargo did not make it (is Rust installed? https://rustup.rs). Or build it by hand: cd core &amp;&amp; RUSTFLAGS=&quot;-C target-cpu=native&quot; cargo build --release. Or build on the C# library with -p:IndxFromSource=true." />
+	</Target>
 
 	<!-- Source build: project reference + SOURCE_BUILD constant -->
 	<PropertyGroup Condition="'$(IndxReferenceMode)' == 'Source'">
 	  <DefineConstants>$(DefineConstants);SOURCE_BUILD</DefineConstants>
 	  <!-- Build the referenced projects in this project's configuration. Without it,
-	       `dotnet build -c Release` of this .csproj built ../Indx in Debug (the parent's
+	       `dotnet build -c Release` of this .csproj built the C# library in Debug (the parent's
 	       configuration is not passed down): a slow library in a server benchmark, running the
 	       Debug clean-slot check on every search (27 Nov 2026). The shipped library is
 	       untouched: pack.sh builds and obfuscates Indx on its own, and published servers
@@ -143,35 +186,38 @@
 	  <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
 	</PropertyGroup>
 	<ItemGroup Condition="'$(IndxReferenceMode)' == 'Source'">
-	  <ProjectReference Include="..\Indx\Indx.csproj" />
+	  <ProjectReference Include="..\reference\Indx\Indx.Reference.csproj" />
 	</ItemGroup>
 
-	<!-- Obfuscated NuGet package. The version is a property so the packaging pipeline can point
-	     a build at the package it just made (-p:IndxSearchLibVersion=… with a local feed). -->
-	<PropertyGroup>
-	  <IndxSearchLibVersion Condition="'$(IndxSearchLibVersion)' == ''">6.0.0</IndxSearchLibVersion>
+	<!-- The Indx package: the C# API in lib/, the native library per platform in
+	     runtimes/<rid>/native/, which the build copies beside the program for the platform published
+	     for, or all of them for a publish without a runtime. INDX_RUST_ENGINE as for Rust: the same
+	     engine underneath. Not SOURCE_BUILD: the package says itself whether a limit applies. The
+	     version is a property so a build can be pointed at a package just made (with a local feed). -->
+	<PropertyGroup Condition="'$(IndxReferenceMode)' == 'NuGet'">
+	  <DefineConstants>$(DefineConstants);INDX_RUST_ENGINE</DefineConstants>
+	  <IndxPackageVersion Condition="'$(IndxPackageVersion)' == ''">$(IndxCoreVersion)</IndxPackageVersion>
+	  <IndxPackageVersion Condition="'$(IndxPackageVersion)' == ''">6.1.0</IndxPackageVersion>
 	</PropertyGroup>
 	<ItemGroup Condition="'$(IndxReferenceMode)' == 'NuGet'">
-	  <PackageReference Include="IndxSearchLib" Version="$(IndxSearchLibVersion)" />
-	  <!-- A published IndxSearchLib from before Oct 2026 carries the HNSW package, which
-	       resolves MessagePack 3.1.0 (GHSA-hv8m-jj95-wg3x, High) or the 3.1.7 it was pinned to
-	       (GHSA-qhrr-8q5h-9q3h, Moderate). This higher reference wins. A Source build has no
-	       MessagePack at all since the vector graph became the library's own, so the pin lives
-	       here and not among the server's own packages; drop it once the referenced
-	       IndxSearchLib declares no HNSW. -->
-	  <PackageReference Include="MessagePack" Version="3.1.12" />
+	  <PackageReference Include="Indx" Version="$(IndxPackageVersion)" />
 	</ItemGroup>
 
-	<!-- Local obfuscated DLL (testing only, opt-in: -p:IndxFromLocalDll=true).
+	<!-- External: the targets file named by IndxEngineTargets supplies the reference. -->
+	<Import Project="$(IndxEngineTargets)" Condition="'$(IndxReferenceMode)' == 'External' And Exists('$(IndxEngineTargets)')" />
+	<Target Name="IndxEngineTargetsPresent" BeforeTargets="ResolveReferences;Build" Condition="'$(IndxReferenceMode)' == 'External'">
+	  <Error Condition="!Exists('$(IndxEngineTargets)')" Text="IndxEngineTargets names $(IndxEngineTargets), which does not exist." />
+	</Target>
+
+	<!-- Local DLL (testing only, opt-in: -p:IndxFromLocalDll=true).
 	     A bare <Reference> does not restore the DLL's transitive NuGet dependencies,
-	     so they are listed explicitly here (see IndxSearchLib.nuspec for the same set). -->
+	     so they are listed explicitly here (the library package's nuspec has the same set). -->
 	<ItemGroup Condition="'$(IndxReferenceMode)' == 'LocalDll'">
 	  <Reference Include="Indx">
 	    <HintPath>Indx.dll</HintPath>
 	  </Reference>
 	  <!-- An Indx.dll built before Oct 2026 also needs the HNSW package (26.9.5494); since then
 	       the vector graph is the library's own. -->
-	  <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
 	  <PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
 	</ItemGroup>
 
@@ -184,4 +230,6 @@
 		</ItemGroup>
 	</Target>
 
+  <!-- On the Rust core from the source checkout: cargo builds the native library first. -->
+  <Import Project="../dotnet/IndxRustNative.targets" Condition="'$(IndxReferenceMode)' == 'Rust' And Exists('../dotnet/IndxRustNative.targets')" />
 </Project>
