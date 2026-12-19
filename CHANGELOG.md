@@ -4,9 +4,27 @@ All notable changes to the Indx server. The top section is the release notes for
 GitHub release: copy it as-is.
 
 Versions: the server has its own line (2.x). It bundles the Indx core library (
-5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0, 6.1.0 from 2.1.0, 6.1.1 from 2.1.1, 6.1.2 from 2.1.2) and serves the HTTP API contract `v2.0`, the name of its
+5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0, 6.1.0 from 2.1.0, 6.1.1 from 2.1.1, 6.1.2 from 2.1.2, 6.1.3 from 2.1.3) and serves the HTTP API contract `v2.0`, the name of its
 OpenAPI document (`/swagger/v2.0/swagger.json`; `v2.0-beta` through the betas). A server patch can pick up a newer core
 without changing the HTTP contract.
+
+## [2.1.3] - 2026-12-19
+
+Indx 2.1.3, on Indx 6.1.3. More searches at once from the same server, and the server on Linux Arm.
+The same licence, the same data folder and the same API as 2.1.2.
+
+### Added
+
+- **Linux on Arm.** The server runs on 64-bit Arm Linux, such as AWS Graviton and Azure Cobalt, with
+  glibc 2.28 or newer (Debian 10, Ubuntu 20.04, Red Hat Enterprise Linux 8 and later).
+
+### Fixed
+
+- **Searches at the same time no longer wait for each other inside the engine.** The more cores the
+  server has, and the shorter the records, the more searches it answers at once. On long texts,
+  where the time goes to the search itself, the difference is small.
+- **Shorter waits when the server is full.** With more searches at once than the machine has cores,
+  some were passed over again and again by newer ones. A search that has waited 10 ms now goes first.
 
 ## [2.1.2] - 2026-12-19
 
