@@ -4,9 +4,38 @@ All notable changes to the Indx server. The top section is the release notes for
 GitHub release: copy it as-is.
 
 Versions: the server has its own line (2.x). It bundles the Indx core library (
-5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0, 6.1.0 from 2.1.0) and serves the HTTP API contract `v2.0`, the name of its
+5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0, 6.1.0 from 2.1.0, 6.1.1 from 2.1.1) and serves the HTTP API contract `v2.0`, the name of its
 OpenAPI document (`/swagger/v2.0/swagger.json`; `v2.0-beta` through the betas). A server patch can pick up a newer core
 without changing the HTTP contract.
+
+## [2.1.1] - 2026-12-19
+
+Indx 2.1.1, on Indx 6.1.1. Fixes for servers that run a long time and take a steady stream of
+changes. The same licence, the same data folder and the same API as 2.1.0; one change to what a
+load accepts (see Changed).
+
+### Changed
+
+- **A record whose vector field holds no vector is refused.** An empty array, numbers written as
+  text, or an array of arrays in a vector field was loaded without a vector, so vector search never
+  found the record. Loading such data now fails with a message naming the record. Correct the
+  record, or leave the field out of it.
+
+### Fixed
+
+- **Memory stays level under a steady stream of changes.** A dataset that took inserts, updates
+  and deletes with new words between reindexes held on to memory for words no record used any
+  more. That memory is now used again at once.
+- **A record added while its dataset goes to sleep is never lost.** An insert that arrived just as
+  an idle dataset was put to sleep could wake the dataset with that one record, the others still
+  on disk. The insert is now saved before the sleep, or answered `409` like any write to a
+  sleeping dataset, so it can be sent again once the dataset is awake.
+- **A batch delete that names a document twice deletes it once.** A body such as `[2, 2, 3]` sent
+  to `DELETE .../documents` answered 404 with part of the batch already deleted. Each document is
+  now deleted once, and the request succeeds.
+- **Stored data stays whole when the disk refuses a write.** Replacing documents, and loading a
+  new file together with its field settings, are now saved in one step. If saving fails partway,
+  the dataset still has its earlier documents and settings when the server starts again.
 
 ## [2.1.0] - 2026-12-18
 

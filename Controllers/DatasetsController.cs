@@ -475,7 +475,7 @@ namespace IndxServer.Controllers
                 return stateError;
             // The vector graphs go to a file first, for the wake to read in place of building them.
             IndxServerInternalApi.Manager.SaveEmbeddingsForSleep(matcher, dataSetName, ctx.OwnerKey);
-            var result = matcher.Unload(out string errorMessage);
+            var result = IndxServerInternalApi.Manager.UnloadForSleep(matcher, dataSetName, ctx.OwnerKey, out string errorMessage);
             if (!result)
                 return ApiProblems.InvalidArgument(errorMessage);
             IndxServerInternalApi.Manager.ReportChange(dataSetName, ctx.OwnerKey,

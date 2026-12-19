@@ -425,6 +425,30 @@ public class SqLiteManager : IDatabaseManager, IBackupSource
     internal static object StoredId(string id) =>
         Indx.Json.TextKeys.AsNumber(id) is long number ? number : "t:" + id;
 
+    /// <summary>Removes a record on a load handle's connection, inside its transaction; the
+    /// handle's commit (Persistence.EndLoad) keeps the count. The rows removed, 0 or 1.</summary>
+    internal int DeleteJsonRecordInLoad(SqliteConnection connection, string id, string dataSetName, string userName)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM JsonData WHERE Id = @Id AND " + SqLiteSchema.InDataSet;
+        command.Parameters.AddWithValue("@Id", StoredId(id));
+        command.Parameters.AddWithValue("@Name", dataSetName);
+        command.Parameters.AddWithValue("@UserName", userName);
+        return command.ExecuteNonQuery();
+    }
+
+    /// <summary>Saves the field configuration on a load handle's connection, inside its
+    /// transaction, so it commits with the load's records or not at all.</summary>
+    internal void UpdateFieldConfigurationInLoad(SqliteConnection connection, string dataSetName, string userName, string newFieldConfig)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE DataSet SET FieldConfiguration = @NewFieldConfig WHERE Name = @Name AND UserName = @UserName";
+        command.Parameters.AddWithValue("@NewFieldConfig", newFieldConfig);
+        command.Parameters.AddWithValue("@Name", dataSetName);
+        command.Parameters.AddWithValue("@UserName", userName);
+        command.ExecuteNonQuery();
+    }
+
     /// <inheritdoc/>
     public bool DeleteJsonRecord(string id, string dataSetName, string userName)
     {

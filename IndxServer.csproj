@@ -13,10 +13,10 @@
 		<DocumentationFile>IndxServer.xml</DocumentationFile>
 
 		<!-- Versioning (Semantic Versioning: MAJOR.MINOR.PATCH-PRERELEASE) -->
-		<Version>2.1.0</Version>
-		<AssemblyVersion>2.1.0.0</AssemblyVersion>
-		<FileVersion>2.1.0.0</FileVersion>
-		<InformationalVersion>2.1.0</InformationalVersion>
+		<Version>2.1.1</Version>
+		<AssemblyVersion>2.1.1.0</AssemblyVersion>
+		<FileVersion>2.1.1.0</FileVersion>
+		<InformationalVersion>2.1.1</InformationalVersion>
 
 		<!-- License Information -->
 		<PackageLicenseFile>LICENSE</PackageLicenseFile>
@@ -197,7 +197,7 @@
 	<PropertyGroup Condition="'$(IndxReferenceMode)' == 'NuGet'">
 	  <DefineConstants>$(DefineConstants);INDX_RUST_ENGINE</DefineConstants>
 	  <IndxPackageVersion Condition="'$(IndxPackageVersion)' == ''">$(IndxCoreVersion)</IndxPackageVersion>
-	  <IndxPackageVersion Condition="'$(IndxPackageVersion)' == ''">6.1.0</IndxPackageVersion>
+	  <IndxPackageVersion Condition="'$(IndxPackageVersion)' == ''">6.1.1</IndxPackageVersion>
 	</PropertyGroup>
 	<ItemGroup Condition="'$(IndxReferenceMode)' == 'NuGet'">
 	  <PackageReference Include="Indx" Version="$(IndxPackageVersion)" />

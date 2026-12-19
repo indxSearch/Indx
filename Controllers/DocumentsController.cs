@@ -109,7 +109,10 @@ namespace IndxServer.Controllers
                 var missing = documentKeys.Where(k => string.IsNullOrEmpty(engine.GetJsonDataOfKey(k))).ToArray();
                 if (missing.Length > 0)
                     return ApiProblems.DocumentsNotFound(missing);
-                foreach (var documentKey in documentKeys)
+                // A key sent twice (or as 2 and "2") names one record, deleted once: the second
+                // delete would find nothing and stop the batch halfway.
+                var distinct = documentKeys.DistinctBy(k => KeyNumber(engine, k)).ToArray();
+                foreach (var documentKey in distinct)
                 {
                     long number = KeyNumber(engine, documentKey);
                     var result = engine.DeleteJsonRecord(documentKey);
@@ -117,7 +120,7 @@ namespace IndxServer.Controllers
                         return ApiProblems.DocumentNotFound(documentKey);
                     IndxServerInternalApi.Manager.Cold?.DeleteRecord(ctx.OwnerKey, dataSetName, number);
                 }
-                Count(dataSetName, ctx.OwnerKey, engine, "delete", deleted: documentKeys.Length);
+                Count(dataSetName, ctx.OwnerKey, engine, "delete", deleted: distinct.Length);
                 return NoContent();
             }, SystemState.Ready);
         }

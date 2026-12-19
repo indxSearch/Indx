@@ -195,6 +195,7 @@ namespace IndxServer.Storage
         /// <inheritdoc />
         public void Init(Stream jsonStream, string nameOfKeyField, ProcessMonitor? monitor = null, bool optimizeBM25b = true)
         {
+            HoldFieldsForTheLoad();
             if (monitor == null)
             {
                 _engine.Init(jsonStream, nameOfKeyField, null, optimizeBM25b);
@@ -204,12 +205,13 @@ namespace IndxServer.Storage
             monitor.MarkStarted();
             var inner = Follower(monitor);
             _engine.Init(jsonStream, nameOfKeyField, inner, optimizeBM25b);
-            AfterRun(monitor, inner, true, AfterInit);
+            AfterRun(monitor, inner, true, AfterInit, followsEngine: false);
         }
 
         /// <inheritdoc />
         public void Init(Stream jsonStream, ProcessMonitor? monitor = null, bool optimizeBM25b = true)
         {
+            HoldFieldsForTheLoad();
             if (monitor == null)
             {
                 _engine.Init(jsonStream, null, optimizeBM25b);
@@ -219,18 +221,26 @@ namespace IndxServer.Storage
             monitor.MarkStarted();
             var inner = Follower(monitor);
             _engine.Init(jsonStream, inner, optimizeBM25b);
-            AfterRun(monitor, inner, true, AfterInit);
+            AfterRun(monitor, inner, true, AfterInit, followsEngine: false);
         }
 
         /// <summary>
         /// After an analysis: the engine's field set is a new object, so it is followed anew, and
-        /// saved when the analysis found fields.
+        /// saved when the analysis found fields. Over a store that holds records it is saved with
+        /// the load that brings the records it was made for (<see cref="MirrorLoad"/>), so the
+        /// store never pairs it with the records from before.
         /// </summary>
         private void AfterInit()
         {
             Follow();
-            SaveFields();
+            if (!_fieldsAwaitLoad) SaveFields();
         }
+
+        /// <summary>
+        /// Set before an analysis runs, since the engine tells of field changes while it analyzes:
+        /// over a store that holds records the analysis's fields wait for the load.
+        /// </summary>
+        private void HoldFieldsForTheLoad() => _fieldsAwaitLoad = _store.NumberOfJsonRecords() > 0;
 
         /// <inheritdoc />
         public void Load(Stream jsonStream, ProcessMonitor? monitor = null)
@@ -280,15 +290,17 @@ namespace IndxServer.Storage
         }
 
         /// <summary>
-        /// Writes what a load gave the engine to the store: the field configuration, then every
-        /// record in one transaction that first clears the records from before, so a failure
-        /// leaves the store as it was.
+        /// Writes what a load gave the engine to the store: the field configuration and every
+        /// record, in one transaction that first clears the records from before, so a failure
+        /// leaves the store as it was, the configuration from before with the records from before.
         /// </summary>
         private void MirrorLoad(Action<int>? progress)
         {
-            SaveFields();
             long[] keys = _engine.DocumentKeys();
             using var handle = _store.BeginLoad();
+            var fields = _engine.DocumentFields;
+            if (fields != null && fields.GetFieldList().Count > 0)
+                _store.SaveDocumentFields(handle, fields.GetSerialized());
             _store.NotifyStartOfLoadFromExternalSource(handle);
             for (int i = 0; i < keys.Length; i++)
             {
@@ -297,11 +309,19 @@ namespace IndxServer.Storage
                     progress((int)(100L * (i + 1) / keys.Length));
             }
             _store.EndLoad(handle);
+            _fieldsAwaitLoad = false;
         }
 
         #endregion
 
         #region The field configuration
+
+        /// <summary>
+        /// The engine's fields come from an analysis made over a store that holds records, and
+        /// are saved with the next load's records, not before: a configuration saved on its own
+        /// would be read back with the records from before should that load fail.
+        /// </summary>
+        private volatile bool _fieldsAwaitLoad;
 
         /// <summary>
         /// Follows the engine's field set: a change to it is saved. The set is a new object after
@@ -320,7 +340,10 @@ namespace IndxServer.Storage
             }
         }
 
-        private void FieldsChanged() => SaveFields();
+        private void FieldsChanged()
+        {
+            if (!_fieldsAwaitLoad) SaveFields();
+        }
 
         /// <summary>Saves the engine's field configuration, when it has fields.</summary>
         private void SaveFields()
@@ -408,28 +431,35 @@ namespace IndxServer.Storage
         /// written, after the row from before when there was one; a key no longer held is removed.
         /// A record the engine keyed itself is found among the keys held now and not before.
         /// </summary>
+        /// <remarks>One transaction for the whole plan: a record replaced is removed and written
+        /// again in it, so a failure halfway leaves every record of the plan as it was stored.</remarks>
         private void MirrorWritten(Written plan)
         {
+            using var handle = _store.BeginLoad();
             foreach (var (text, heldBefore) in plan.Keys)
             {
                 string json = _engine.GetKeyNumber(text) is long key ? _engine.GetRecordForStore(key) : string.Empty;
                 if (heldBefore)
-                    _store.DeleteJsonRecord(text);
+                    _store.DeleteJsonRecord(handle, text);
                 if (json.Length > 0)
-                    _store.AppendRecordsToJsonDataDb(json, text);
+                    _store.AppendRecordsToJsonDataDb(handle, json, text);
             }
             if (plan.HeldBefore != null)
                 foreach (long key in _engine.DocumentKeys())
                     if (!plan.HeldBefore.Contains(key))
-                        _store.AppendRecordsToJsonDataDb(_engine.GetRecordForStore(key), _engine.GetKeyText(key));
+                        _store.AppendRecordsToJsonDataDb(handle, _engine.GetRecordForStore(key), _engine.GetKeyText(key));
+            _store.EndLoad(handle);
         }
 
-        /// <summary>Removes from the store the records among <paramref name="keyTexts"/> the engine no longer holds.</summary>
+        /// <summary>Removes from the store the records among <paramref name="keyTexts"/> the
+        /// engine no longer holds, in one transaction.</summary>
         private void MirrorDeleted(IEnumerable<string> keyTexts)
         {
+            using var handle = _store.BeginLoad();
             foreach (string text in keyTexts)
                 if (_engine.GetKeyNumber(text) is not long key || !Held(key))
-                    _store.DeleteJsonRecord(text);
+                    _store.DeleteJsonRecord(handle, text);
+            _store.EndLoad(handle);
         }
 
         /// <summary>
@@ -680,8 +710,12 @@ namespace IndxServer.Storage
         /// with the outcome. An engine that refused the run without starting it (<paramref name="started"/>
         /// false and the inner monitor never running) fails the caller's monitor with <paramref name="error"/>
         /// at once.
+        /// <para>With <paramref name="followsEngine"/> (the writes and deletes, whose mirror writes
+        /// the store as the engine holds it now) <paramref name="then"/> runs when the run failed or
+        /// was cancelled too: the engine keeps what it did before it stopped, and a store that kept
+        /// the records it had deleted would bring them back at the next start.</para>
         /// </summary>
-        private void AfterRun(ProcessMonitor monitor, ProcessMonitor inner, bool started, Action then, string? error = null)
+        private void AfterRun(ProcessMonitor monitor, ProcessMonitor inner, bool started, Action then, string? error = null, bool followsEngine = true)
         {
             if (!started && !inner.IsRunning && !inner.IsCompleted)
             {
@@ -701,7 +735,10 @@ namespace IndxServer.Storage
                         monitor.MarkSucceeded();
                     }
                     else
+                    {
+                        if (followsEngine) then();
                         monitor.MarkFailed(inner.ErrorMessage, inner.Exception);
+                    }
                 }
                 catch (Exception ex)
                 {

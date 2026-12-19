@@ -104,6 +104,19 @@ namespace IndxServer.Engine
                 return write(live);
             });
 
+        /// <summary>
+        /// The sleep's Unload, under the dataset's write gate: a write of documents has passed
+        /// <see cref="RefuseDocumentsWhileAsleep"/> and written before the engine is unloaded, or
+        /// finds it asleep and is refused. Without the gate an Unload between that check and the
+        /// write left the write an unloaded engine, which took the insert as its load: awake on the
+        /// inserted records alone, the stored ones still in the store and not in the engine.
+        /// </summary>
+        internal bool UnloadForSleep(Storage.PersistedEngine engine, string dataSetName, string teamId, out string error)
+        {
+            lock (WriteGate(MakeKey(dataSetName, teamId)))
+                return engine.Unload(out error);
+        }
+
         /// <summary>True for an engine that is unloaded while its dataset has records in the store:
         /// hibernated and not woken by the server (keep-alive Off), or a wake that failed.</summary>
         internal static bool IsAsleepWithRecords(Storage.PersistedEngine engine) =>

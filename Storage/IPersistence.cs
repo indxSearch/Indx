@@ -146,6 +146,22 @@ namespace IndxServer.Storage
         void SaveDocumentFields(string serializedDocumentFields);
 
         /// <summary>
+        /// Saves the field configuration inside a load's transaction, so it is committed with the
+        /// records written there or not at all.
+        /// </summary>
+        /// <param name="handle">The database handle returned by <see cref="BeginLoad"/>.</param>
+        /// <param name="serializedDocumentFields">The serialized document fields string to save.</param>
+        void SaveDocumentFields(DatabaseHandle handle, string serializedDocumentFields);
+
+        /// <summary>
+        /// Removes the record with the key inside a load's transaction; the dataset's count
+        /// follows when <see cref="EndLoad"/> commits it.
+        /// </summary>
+        /// <param name="handle">The database handle returned by <see cref="BeginLoad"/>.</param>
+        /// <param name="id">The record's key.</param>
+        void DeleteJsonRecord(DatabaseHandle handle, string id);
+
+        /// <summary>
         /// Reads this dataset's synonym list, as the JSON produced by
         /// <c>SynonymList.GetSerialized()</c>. Returns null when the dataset has none.
         /// The list belongs to the dataset, exactly as the field configuration does.

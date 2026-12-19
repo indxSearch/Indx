@@ -344,6 +344,24 @@ namespace IndxServer.Storage
         }
 
         /// <inheritdoc/>
+        public void SaveDocumentFields(DatabaseHandle handle, string serializedDocumentFields)
+        {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(Persistence));
+            ArgumentNullException.ThrowIfNull(handle);
+            _sqLiteManager.UpdateFieldConfigurationInLoad(handle.Connection, DataSetName, UserName, serializedDocumentFields);
+        }
+
+        /// <inheritdoc/>
+        public void DeleteJsonRecord(DatabaseHandle handle, string id)
+        {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(Persistence));
+            ArgumentNullException.ThrowIfNull(handle);
+            handle.Added -= _sqLiteManager.DeleteJsonRecordInLoad(handle.Connection, id, DataSetName, UserName);
+        }
+
+        /// <inheritdoc/>
         public string? ReadSynonyms()
         {
             if (_disposed)

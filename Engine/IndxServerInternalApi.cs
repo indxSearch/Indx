@@ -768,7 +768,7 @@ namespace IndxServer.Engine
             if (engine == null || engine.IsDisposed)
                 return;
             SaveEmbeddingsForSleep(engine, dataSetName, teamId);
-            if (engine.Unload(out _))
+            if (UnloadForSleep(engine, dataSetName, teamId, out _))
             {
                 Services.DatasetRecordCounts.Forget(dataSetName, teamId);
                 _lifecycleLogger.LogInformation("Unloaded SearchEngine instance for team {Team}, dataset {DataSet} (sleep)", TeamLabel(teamId), dataSetName);
@@ -952,7 +952,7 @@ namespace IndxServer.Engine
             if (engine == null || engine.IsDisposed)
                 return false;
             SaveEmbeddingsForSleep(engine, inst.DataSetName, inst.TeamId);
-            if (!engine.Unload(out var unloadError))
+            if (!UnloadForSleep(engine, inst.DataSetName, inst.TeamId, out var unloadError))
             {
                 // The engine left Ready since it was selected (a request or build got in): it is
                 // not idle after all, so it is not evicted. Dispose stays reserved for deletion
