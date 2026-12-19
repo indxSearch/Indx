@@ -144,13 +144,16 @@ namespace IndxServer.Controllers
 
         /// <summary>
         /// Runs a heavy mutation against the team's dataset, using the shadow-swap path when the
-        /// engine is Ready so live searches are not blocked. Maps not-found to 400 and a concurrent
+        /// engine is Ready so live searches are not blocked. <paramref name="changes"/>, the number
+        /// of documents it writes, is null when that is not known before it runs; a few are written
+        /// to the live engine instead (<see cref="IndxServerInternalApi.InPlaceLimit"/>). Maps not-found to 400 and a concurrent
         /// shadow build to 409.
         /// </summary>
         protected ActionResult RunHeavy(
             string dataSetName,
             string teamId,
             string operationName,
+            int? changes,
             Func<IServerSearchEngine, ActionResult> mutation,
             params SystemState[] allowed)
         {
@@ -161,7 +164,7 @@ namespace IndxServer.Controllers
                 return stateError;
             try
             {
-                return IndxServerInternalApi.Manager.RunHeavyOnShadowIfReady(dataSetName, teamId, mutation);
+                return IndxServerInternalApi.Manager.RunHeavyOnShadowIfReady(dataSetName, teamId, mutation, changes ?? int.MaxValue);
             }
             catch (KeyNotFoundException)
             {

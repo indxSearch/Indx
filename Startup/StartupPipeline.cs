@@ -347,6 +347,12 @@ internal static class StartupPipeline
                 schemaLog.LogInformation("Search database converted to dataset ids in {Seconds:F0} s", schemaWatch.Elapsed.TotalSeconds);
                 Console.WriteLine($"✓ Search database migrated to dataset ids in {schemaWatch.Elapsed.TotalSeconds:F0} s");
             }
+            // A new data folder gets its database here, before the stores below make their tables in
+            // it: they leave a file that is not there alone. Made after them, the tables were missing
+            // until the first use: reading the boost rules of a new dataset was logged as an error,
+            // and the first searches made the cold storage's table, waiting for each other's lock.
+            if (!schemaManager.DatabaseExists())
+                schemaManager.CreateDatabase();
             IndxServerInternalApi.StartUpSystem(searchConnectionString,
                 app.Services.GetRequiredService<ILoggerFactory>(), licensePath);
             Console.WriteLine($"✓ Search system initialized at: {searchDbPath}");

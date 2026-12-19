@@ -66,7 +66,7 @@ namespace IndxServer.Engine
 
         /// <summary>
         /// A write that changes the live engine in place (one document, one field, the synonym list,
-        /// a small webhook call), refused with <see cref="ShadowBusyException"/> while a rebuild runs.
+        /// a small batch or webhook call), refused with <see cref="ShadowBusyException"/> while a rebuild runs.
         /// A rebuild clones the engine and swaps the clone in, so a write on the live engine after the
         /// clone was taken would be gone at the swap. The check and the write hold the dataset's write
         /// gate, which the build holds to claim the dataset: a write is done before the build claims
@@ -261,11 +261,16 @@ namespace IndxServer.Engine
         /// Intended for document-level mutations (insert/update/delete records,
         /// filter-scoped updates) — field configuration changes must go through
         /// <see cref="RunFieldConfigurationOnShadow"/> so they are applied pre-Load.
+        ///
+        /// <paramref name="changes"/> is how many documents the mutation writes, when the caller
+        /// knows it: up to <see cref="InPlaceLimit"/> they are written to the live engine, since a
+        /// shadow copies and indexes the whole dataset however few they are.
         /// </summary>
         internal TResult RunHeavyOnShadowIfReady<TResult>(
             string dataSetName,
             string teamId,
-            Func<IServerSearchEngine, TResult> mutation)
+            Func<IServerSearchEngine, TResult> mutation,
+            int changes = int.MaxValue)
         {
             Storage.PersistedEngine? matcher = FindSearchEngine(dataSetName, teamId);
             if (matcher == null)
@@ -293,7 +298,49 @@ namespace IndxServer.Engine
                 return mutation(matcher);
             }
 
-            return RunMutationOnShadow(dataSetName, teamId, mutation);
+            return changes <= InPlaceLimit
+                ? RunFewInPlace(dataSetName, teamId, mutation)
+                : RunMutationOnShadow(dataSetName, teamId, mutation);
+        }
+
+        /// <summary>
+        /// The most documents one call writes to the live engine; a call with more runs on a shadow.
+        /// Searches wait while the live engine is written to, so this bounds how long they can.
+        /// </summary>
+        internal const int InPlaceLimit = 20;
+
+        /// <summary>
+        /// A mutation of few documents, on the live engine under the dataset's write gate: refused
+        /// with <see cref="ShadowBusyException"/> while a rebuild runs, as on a shadow. One that
+        /// throws may have reached the engine and not the store, or the other way round, so the
+        /// engine is then brought in line with the store, as after a build that failed.
+        /// </summary>
+        private TResult RunFewInPlace<TResult>(string dataSetName, string teamId, Func<IServerSearchEngine, TResult> mutation)
+        {
+            bool writing = false;
+            try
+            {
+                return RunSmallDocumentWrite(dataSetName, teamId, live =>
+                {
+                    // Read again inside the gate: the dataset may have left Ready since.
+                    var state = live.Status.SystemState;
+                    if (state != SystemState.Ready)
+                        throw new ShadowBusyException(dataSetName, state);
+                    writing = true;
+                    return mutation(live);
+                });
+            }
+            catch (Exception ex) when (writing)
+            {
+                _logger.LogError(ex, "{Prefix}a write to the live dataset failed", MakeLogPrefix(teamId, dataSetName));
+                var key = MakeKey(dataSetName, teamId);
+                SearchEngineInstance? container;
+                lock (_dictionaryLock)
+                    _instances.TryGetValue(key, out container);
+                if (container != null)
+                    BringLiveInLineWithStore(container, key, dataSetName, teamId);
+                throw;
+            }
         }
 
         /// <summary>

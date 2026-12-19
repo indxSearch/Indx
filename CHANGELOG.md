@@ -4,9 +4,40 @@ All notable changes to the Indx server. The top section is the release notes for
 GitHub release: copy it as-is.
 
 Versions: the server has its own line (2.x). It bundles the Indx core library (
-5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0, 6.1.0 from 2.1.0, 6.1.1 from 2.1.1) and serves the HTTP API contract `v2.0`, the name of its
+5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0, 6.1.0 from 2.1.0, 6.1.1 from 2.1.1, 6.1.2 from 2.1.2) and serves the HTTP API contract `v2.0`, the name of its
 OpenAPI document (`/swagger/v2.0/swagger.json`; `v2.0-beta` through the betas). A server patch can pick up a newer core
 without changing the HTTP contract.
+
+## [2.1.2] - 2026-12-19
+
+Indx 2.1.2, on Indx 6.1.2. Faster search while typing and with typos, small batches written in
+milliseconds, and searches that keep their speed while documents stream in. The same licence, the
+same data folder and the same API as 2.1.1.
+
+### Changed
+
+- **Search goes before writing.** When searches and document changes arrive without pause at the
+  same time, the changes now wait for the searches, so a dataset under full search load takes
+  fewer changes a second. Changes sent in batches pay this once a batch.
+
+### Fixed
+
+- **Search as you type is faster on large datasets.** A query whose last word is only a few
+  letters into its typing was the slowest search on millions of records. On a million music
+  recordings the slowest searches as you type are now five times faster (p95 4.2 ms to 0.75 ms).
+- **Typo matching is about twice as fast**, most on data with many distinct words: on a million
+  music recordings p95 4.9 ms to 2.3 ms with one typo, 17 ms to 8 ms with two.
+- **Searches keep their speed while documents stream in.** A search that arrived while a dataset
+  took one change after another could wait a long time to get in, up to its timeout. Searches are
+  now let in between changes.
+- **A small batch of documents is written in milliseconds.** Adding, updating or deleting a few
+  documents on a ready dataset rebuilt the whole dataset in the background: about a second on
+  23,000 records and four on 646,000, for ten documents. Batches of up to 20 documents are now
+  written straight to the live dataset, in 9 to 18 ms. A batch delete is applied as one step, so no
+  search sees half of it.
+- **A new server is ready for its first searches.** On the very first start with a new data
+  folder, some tables were made only on first use: the log showed "no such table", and the first
+  searches waited on each other, up to half a second. They are now made at startup.
 
 ## [2.1.1] - 2026-12-19
 

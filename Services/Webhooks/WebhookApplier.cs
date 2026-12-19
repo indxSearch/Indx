@@ -22,7 +22,7 @@ namespace IndxServer.Services.Webhooks
         ILogger<WebhookApplier> logger)
     {
         /// <summary>Calls with more changes than this run on a shadow.</summary>
-        public const int ShadowAbove = 50;
+        public const int ShadowAbove = IndxServerInternalApi.InPlaceLimit;
         /// <summary>The brake never trips below this many destructive changes in an hour: a small
         /// dataset loses a few documents in the normal course of things.</summary>
         public const int BrakeFloor = 20;

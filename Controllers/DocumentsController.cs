@@ -102,24 +102,24 @@ namespace IndxServer.Controllers
                 return ApiProblems.InvalidDatasetName(dataSetName);
             if (KeysOf(body) is not { } documentKeys)
                 return ApiProblems.InvalidArgument("The body must be a JSON array of document keys, each a number or a text.");
-            return RunHeavy(dataSetName, ctx.OwnerKey, "DeleteJsonRecords", engine =>
+            return RunHeavy(dataSetName, ctx.OwnerKey, "DeleteJsonRecords", documentKeys.Length, engine =>
             {
                 // All-or-nothing: validate every key before deleting anything, so one bad
                 // key can't leave the batch half-deleted.
                 var missing = documentKeys.Where(k => string.IsNullOrEmpty(engine.GetJsonDataOfKey(k))).ToArray();
                 if (missing.Length > 0)
                     return ApiProblems.DocumentsNotFound(missing);
-                // A key sent twice (or as 2 and "2") names one record, deleted once: the second
-                // delete would find nothing and stop the batch halfway.
+                // A key sent twice (or as 2 and "2") names one record, deleted and counted once.
                 var distinct = documentKeys.DistinctBy(k => KeyNumber(engine, k)).ToArray();
-                foreach (var documentKey in distinct)
-                {
-                    long number = KeyNumber(engine, documentKey);
-                    var result = engine.DeleteJsonRecord(documentKey);
-                    if (!result)
-                        return ApiProblems.DocumentNotFound(documentKey);
+                if (distinct.Length == 0)
+                    return NoContent();
+                // Read before the delete: a text key's number goes with its record.
+                var numbers = distinct.Select(k => KeyNumber(engine, k)).ToArray();
+                // One call, so a search on the live engine sees all of the batch or none of it.
+                if (!engine.DeleteJsonRecords(distinct, null, out string error2))
+                    return ApiProblems.InvalidArgument(error2);
+                foreach (long number in numbers)
                     IndxServerInternalApi.Manager.Cold?.DeleteRecord(ctx.OwnerKey, dataSetName, number);
-                }
                 Count(dataSetName, ctx.OwnerKey, engine, "delete", deleted: distinct.Length);
                 return NoContent();
             }, SystemState.Ready);
@@ -228,7 +228,7 @@ namespace IndxServer.Controllers
             if (ctx == null) return error!;
             if (!FileNameValidity.IsValid(dataSetName))
                 return ApiProblems.InvalidDatasetName(dataSetName);
-            return RunHeavy(dataSetName, ctx.OwnerKey, "InsertJsonRecords", engine =>
+            return RunHeavy(dataSetName, ctx.OwnerKey, "InsertJsonRecords", jsonRecords.Length, engine =>
             {
                 var result = engine.InsertJsonRecords(jsonRecords, null, out string error2);
                 if (!result)
@@ -256,7 +256,7 @@ namespace IndxServer.Controllers
             if (ctx == null) return error!;
             if (!FileNameValidity.IsValid(dataSetName))
                 return ApiProblems.InvalidDatasetName(dataSetName);
-            return RunHeavy(dataSetName, ctx.OwnerKey, "UpdateJsonRecords", engine =>
+            return RunHeavy(dataSetName, ctx.OwnerKey, "UpdateJsonRecords", jsonRecords.Length, engine =>
             {
                 // The engine's batch update validates every record's key before mutating
                 // anything, so a bad record rejects the whole batch instead of leaving it
@@ -350,7 +350,7 @@ namespace IndxServer.Controllers
             if (ctx == null) return error!;
             if (!FileNameValidity.IsValid(dataSetName))
                 return ApiProblems.InvalidDatasetName(dataSetName);
-            return RunHeavy(dataSetName, ctx.OwnerKey, "DeleteRecordsInFilter", engine =>
+            return RunHeavy(dataSetName, ctx.OwnerKey, "DeleteRecordsInFilter", null, engine =>
             {
                 var filter = ResolveFilter(engine, filterProxy, "filter", out var filterError);
                 if (filter == null) return filterError!;
@@ -383,7 +383,7 @@ namespace IndxServer.Controllers
                 return ApiProblems.InvalidDatasetName(dataSetName);
             if (payload == null)
                 return ApiProblems.InvalidArgument("A request body with 'filter', 'fieldName' and 'value' is required.");
-            return RunHeavy(dataSetName, ctx.OwnerKey, "UpdateFieldInFilter", engine =>
+            return RunHeavy(dataSetName, ctx.OwnerKey, "UpdateFieldInFilter", null, engine =>
             {
                 var filter = ResolveFilter(engine, payload.Filter, "filter", out var filterError);
                 if (filter == null) return filterError!;
