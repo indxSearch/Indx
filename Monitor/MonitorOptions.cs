@@ -4,8 +4,7 @@ namespace IndxServer.Monitor
     {
         /// <summary>Disabled: render nothing, collect nothing.</summary>
         Off,
-        /// <summary>A terminal is attached. Stage one still renders the text block here; the
-        /// Terminal.Gui renderer replaces it without changing anything else.</summary>
+        /// <summary>A terminal is attached: the full-screen monitor, drawn with Terminal.Gui.</summary>
         Interactive,
         /// <summary>stdout is redirected — Azure log stream, <c>docker logs</c>, systemd. An
         /// append-only block, never cursor addressing: those pipes have no TTY, render ANSI as

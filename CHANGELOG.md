@@ -4,9 +4,30 @@ All notable changes to the Indx server. The top section is the release notes for
 GitHub release: copy it as-is.
 
 Versions: the server has its own line (2.x). It bundles the Indx core library (
-5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0, 6.1.0 from 2.1.0, 6.1.1 from 2.1.1, 6.1.2 from 2.1.2, 6.1.3 from 2.1.3) and serves the HTTP API contract `v2.0`, the name of its
+5.x up to beta.3, 6.x from beta.4; 6.0.0 from 2.0.0, 6.1.0 from 2.1.0, 6.1.1 from 2.1.1, 6.1.2 from 2.1.2, 6.1.3 from 2.1.3, 6.1.5 from 2.1.4) and serves the HTTP API contract `v2.0`, the name of its
 OpenAPI document (`/swagger/v2.0/swagger.json`; `v2.0-beta` through the betas). A server patch can pick up a newer core
 without changing the HTTP contract.
+
+## [2.1.4] - 2026-12-21
+
+Indx 2.1.4, on Indx 6.1.5. Search as you type is much faster at the first letters of a word. The
+same licence, the same data folder and the same API as 2.1.3, and every search returns the same
+records in the same order.
+
+### Fixed
+
+- **The first letters of a word.** A query whose last word is only two or three letters into its
+  typing, such as "money ba", was the slowest kind of search on large data. On 1.2 million products
+  the slowest of them went from 54 ms to 6 ms, and the twenty slowest searches of our benchmark
+  take a third of the time they did.
+- **More of them at once.** With fourteen searches at a time, those slow searches are answered more
+  than twice as often a second.
+- **Long queries that no record holds whole.** When no record has every word of a long query, the
+  records holding most of the words are found about a third faster.
+
+### Changed
+
+- **The agent skill's link.** The console links to the Indx skill for coding agents on GitHub.
 
 ## [2.1.3] - 2026-12-19
 
